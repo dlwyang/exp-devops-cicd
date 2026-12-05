@@ -297,7 +297,7 @@ GRANT OWNERSHIP ON DATABASE analytics_prod TO ROLE deployer;</pre></div>
         <li><b>Hosted vs self-hosted runners.</b> Consider cost, network reach to private data, and isolation.</li>
       </ul>
     </div>
-    <div class="block"><h3>Lab</h3>
+    <div class="block"><h3>Lab <span class="eyebrow">run sheets: <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/00-shift-left-precommit-sqlfluff/RUNSHEET.md">exp 00</a> · <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/01-ci-pipeline-github-actions/RUNSHEET.md">exp 01</a></span></h3>
       <ol>
         <li><span class="chip local">local</span> pre-commit with sqlfluff (Snowflake dialect works offline, so this is a real check), ruff and gitleaks. Commit a bad SQL file and watch it get blocked.</li>
         <li><span class="chip hosted">free hosted</span> Workflow <code>exp01-ci.yml</code>: lint, then a pytest matrix with a pip cache. Record cold vs warm run times.</li>
@@ -322,8 +322,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -336,8 +336,8 @@ jobs:
       matrix:
         python: ["3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -376,16 +376,16 @@ test:
     <div class="snip"><div class="cap"><span>.pre-commit-config.yaml</span><span class="chip local">run pre-commit autoupdate</span></div>
 <pre>repos:
   - repo: https://github.com/sqlfluff/sqlfluff
-    rev: 3.2.5                   <span class="c"># autoupdate pins latest</span>
+    rev: 4.6.0                   <span class="c"># autoupdate pins latest</span>
     hooks:
       - id: sqlfluff-lint
         args: [--dialect, snowflake]
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.8.0
+    rev: v0.17.6
     hooks:
-      - id: ruff
+      - id: ruff-check
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.21.2
+    rev: v8.30.1
     hooks:
       - id: gitleaks</pre></div>
   </div>
@@ -452,7 +452,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: prod            <span class="c"># becomes part of the sub claim</span>
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&amp;audience=snowflakecomputing.com" \
@@ -838,7 +838,7 @@ app.synth()
       <ol>
         <li><span class="chip hosted">real</span> <b>Per-PR environment first.</b> <code>CREATE DATABASE PR_N CLONE ANALYTICS_PROD</code> on open, drop on close, plus a reaper. Check what the clone carries with it: grants on child objects, policies, pipes, stages. Slim CI in the next step builds into this clone.</li>
         <li><span class="chip hosted">real</span> A dbt-snowflake project of about 8 models on a small seed dataset. The prod job builds into <code>ANALYTICS_PROD</code> and saves <code>manifest.json</code>. Optionally keep a dbt-duckdb target for a fast local loop that costs no credits.</li>
-        <li><span class="chip hosted">free hosted</span> The main workflow uploads the manifest as an artifact. The PR workflow downloads it with <code>actions/download-artifact@v4</code> (<code>run-id</code> + <code>github-token</code>) and runs slim CI. Compare model count and duration with a full build.</li>
+        <li><span class="chip hosted">free hosted</span> The main workflow uploads the manifest as an artifact. The PR workflow downloads it with <code>actions/download-artifact@v8</code> (<code>run-id</code> + <code>github-token</code>) and runs slim CI. Compare model count and duration with a full build.</li>
         <li><span class="chip hosted">real</span> Inject three failures: null keys, duplicate keys, a 40% row-count drop. Catch each with <b>dbt tests</b> and <b>Soda Core</b>, plus <b>GX Core</b> if time allows (all three connect to Snowflake). Score each tool on how clear its signal is and how much setup it needs.</li>
         <li><span class="chip local">local</span> Add a dbt <b>unit test</b> and a model <b>contract</b>. Break each and compare which fails first.</li>
         <li><span class="chip paper">paper</span> List what dbt Cloud CI adds on top: managed state, deferral, PR comments.</li>
@@ -1008,7 +1008,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}   <span class="c"># gates + scoped vars</span>
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.bundle }}
       - run: sha256sum bundle.tgz            <span class="c"># same digest in every env</span>
@@ -1021,9 +1021,9 @@ jobs:
   build:                       <span class="c"># the only place code is compiled</span>
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./build.sh &gt; /dev/null &amp;&amp; tar czf bundle.tgz dist/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bundle-${{ github.sha }}
           path: bundle.tgz
@@ -1128,13 +1128,13 @@ ENTRYPOINT ["python", "-m", "src.pipeline"]</pre></div>
   contents: read
   packages: write
 steps:
-  - uses: actions/checkout@v4
-  - uses: docker/login-action@v3
+  - uses: actions/checkout@v7
+  - uses: docker/login-action@v4
     with:
       registry: ghcr.io
       username: ${{ github.actor }}
       password: ${{ secrets.GITHUB_TOKEN }}
-  - uses: docker/build-push-action@v6
+  - uses: docker/build-push-action@v7
     with:
       context: experiments/10-containerize-pipeline-docker
       push: true
@@ -1265,7 +1265,7 @@ jobs:
   freshness:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |

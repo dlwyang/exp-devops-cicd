@@ -28,3 +28,6 @@ logs/
 !*.tfvars.example
 
 .DS_Store
+.venv/
+.cache/
+.gitlab-ci-local/

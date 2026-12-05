@@ -1,0 +1,49 @@
+# Same pipeline in Azure Pipelines syntax. Written for comparison only; not run.
+trigger: none
+pr:
+  paths:
+    include:
+      - experiments/01-ci-pipeline-github-actions/*      # = paths:
+
+variables:
+  EXP_DIR: experiments/01-ci-pipeline-github-actions
+  PIP_CACHE_DIR: $(Pipeline.Workspace)/.pip
+
+stages:
+  - stage: lint
+    jobs:
+      - job: lint
+        pool:
+          vmImage: ubuntu-latest                          # runner
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: "3.12"
+          - task: Cache@2                                 # cache is an explicit task
+            inputs:
+              key: 'pip | "$(Agent.OS)" | $(EXP_DIR)/requirements.txt'
+              path: $(PIP_CACHE_DIR)
+          - script: |
+              pip install -r requirements.txt
+              sqlfluff lint sql
+              ruff check .
+            workingDirectory: $(EXP_DIR)
+
+  - stage: test
+    dependsOn: lint                                       # = needs:
+    jobs:
+      - job: test
+        pool:
+          vmImage: ubuntu-latest
+        strategy:
+          matrix:                                         # = strategy.matrix
+            py311: { python.version: "3.11" }
+            py312: { python.version: "3.12" }
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: $(python.version)
+          - script: |
+              pip install -r requirements.txt
+              pytest -q
+            workingDirectory: $(EXP_DIR)

@@ -132,6 +132,8 @@ Every CI platform is built from the same seven primitives: **trigger, runner, jo
 
 ### Lab
 
+Step-by-step run sheets with expected outcomes: [exp 00](../experiments/00-shift-left-precommit-sqlfluff/RUNSHEET.md) · [exp 01](../experiments/01-ci-pipeline-github-actions/RUNSHEET.md)
+
 1. `[local]` pre-commit with sqlfluff (Snowflake dialect works offline, so this is a real check), ruff and gitleaks. Commit a bad SQL file and watch it get blocked.
 2. `[real]` Workflow `exp01-ci.yml`: lint, then a pytest matrix with a pip cache. Record cold vs warm run times.
 3. `[local]` Run the same workflow with `act`. Note what act can't do: OIDC, environment approvals, some contexts.
@@ -156,8 +158,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -170,8 +172,8 @@ jobs:
       matrix:
         python: ["3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -218,16 +220,16 @@ test:
 ```yaml
 repos:
   - repo: https://github.com/sqlfluff/sqlfluff
-    rev: 3.2.5
+    rev: 4.6.0
     hooks:
       - id: sqlfluff-lint
         args: [--dialect, snowflake]
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.8.0
+    rev: v0.17.6
     hooks:
-      - id: ruff
+      - id: ruff-check
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.21.2
+    rev: v8.30.1
     hooks:
       - id: gitleaks
 ```
@@ -293,7 +295,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: prod            # becomes part of the sub claim
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=snowflakecomputing.com" \
@@ -711,7 +713,7 @@ Slim CI comes down to one idea: **prod's manifest is state**. Compare against it
 
 1. `[real]` **Per-PR environment first.** `CREATE DATABASE PR_N CLONE ANALYTICS_PROD` on open, drop on close, plus a reaper. Check what the clone carries with it: grants on child objects, policies, pipes, stages. Slim CI in the next step builds into this clone.
 2. `[real]` A dbt-snowflake project of about 8 models on a small seed dataset. The prod job builds into `ANALYTICS_PROD` and saves `manifest.json`. Optionally keep a dbt-duckdb target for a fast local loop that costs no credits.
-3. `[real]` The main workflow uploads the manifest as an artifact. The PR workflow downloads it with `actions/download-artifact@v4` (`run-id` + `github-token`) and runs slim CI. Compare model count and duration with a full build.
+3. `[real]` The main workflow uploads the manifest as an artifact. The PR workflow downloads it with `actions/download-artifact@v8` (`run-id` + `github-token`) and runs slim CI. Compare model count and duration with a full build.
 4. `[real]` Inject three failures: null keys, duplicate keys, a 40% row-count drop. Catch each with **dbt tests** and **Soda Core**, plus **GX Core** if time allows (all three connect to Snowflake). Score each tool on how clear its signal is and how much setup it needs.
 5. `[local]` Add a dbt **unit test** and a model **contract**. Break each and compare which fails first.
 6. `[paper]` List what dbt Cloud CI adds on top: managed state, deferral, PR comments.
@@ -898,7 +900,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}   # gates + scoped vars
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.bundle }}
       - run: sha256sum bundle.tgz            # same digest in every env
@@ -915,9 +917,9 @@ jobs:
   build:                       # the only place code is compiled
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./build.sh > /dev/null && tar czf bundle.tgz dist/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bundle-${{ github.sha }}
           path: bundle.tgz
@@ -1029,13 +1031,13 @@ permissions:
   contents: read
   packages: write
 steps:
-  - uses: actions/checkout@v4
-  - uses: docker/login-action@v3
+  - uses: actions/checkout@v7
+  - uses: docker/login-action@v4
     with:
       registry: ghcr.io
       username: ${{ github.actor }}
       password: ${{ secrets.GITHUB_TOKEN }}
-  - uses: docker/build-push-action@v6
+  - uses: docker/build-push-action@v7
     with:
       context: experiments/10-containerize-pipeline-docker
       push: true
@@ -1175,7 +1177,7 @@ jobs:
   freshness:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |

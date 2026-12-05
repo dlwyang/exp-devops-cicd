@@ -1,0 +1,35 @@
+// Same pipeline as .github/workflows/exp01-ci.yml, as a Jenkins declarative pipeline.
+pipeline {
+    agent any                                   // runner = whatever node Jenkins has
+    options {
+        disableConcurrentBuilds(abortPrevious: true)   // = cancel-in-progress
+        timestamps()
+    }
+    environment {
+        EXP_DIR = 'experiments/01-ci-pipeline-github-actions'
+    }
+    stages {
+        stage('Setup') {
+            steps {
+                dir(env.EXP_DIR) {
+                    sh 'python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt'
+                }
+            }
+        }
+        stage('Lint') {
+            steps {
+                dir(env.EXP_DIR) {
+                    sh '.venv/bin/sqlfluff lint sql'
+                    sh '.venv/bin/ruff check .'
+                }
+            }
+        }
+        stage('Test') {
+            steps {
+                dir(env.EXP_DIR) {
+                    sh '.venv/bin/pytest -q'
+                }
+            }
+        }
+    }
+}

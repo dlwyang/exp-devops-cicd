@@ -1,0 +1,38 @@
+# Same pipeline as .github/workflows/exp01-ci.yml, in GitLab's syntax.
+# Run locally: copy this file to the repo root, then run gitlab-ci-local there.
+stages: [lint, test]                         # job graph = stages
+
+variables:
+  EXP_DIR: experiments/01-ci-pipeline-github-actions
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+.python: &python                             # YAML anchor = GitLab's simplest reuse
+  cache:
+    key:
+      files: [experiments/01-ci-pipeline-github-actions/requirements.txt]
+    paths: [.cache/pip]
+  before_script:
+    - cd "$EXP_DIR"
+    - pip install -r requirements.txt
+
+lint:
+  <<: *python
+  stage: lint
+  image: python:3.12                         # runner = a container image
+  interruptible: true                        # = cancel-in-progress
+  rules:
+    - changes: ["experiments/01-ci-pipeline-github-actions/**/*"]   # = paths:
+  script:
+    - sqlfluff lint sql
+    - ruff check .
+
+test:
+  <<: *python
+  stage: test
+  image: python:${PY}
+  interruptible: true
+  parallel:
+    matrix:                                  # = strategy.matrix
+      - PY: ["3.11", "3.12"]
+  script:
+    - pytest -q
