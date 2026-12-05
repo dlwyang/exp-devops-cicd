@@ -1,0 +1,1327 @@
+<title>Seven-Day Data DevOps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: sticky day rail on the left, one long reading column; each day reads like a CI run summary (jobs, artifacts, gates). */
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --ink: #151a23;
+  --muted: #586274;
+  --line: #dce1e9;
+  --accent: #2a55c9;
+  --accent-soft: #e7edfb;
+  --pass: #1b7543;
+  --pass-soft: #e3f3ea;
+  --warn: #9a5800;
+  --warn-soft: #fbf0df;
+  --paper: #6a5590;
+  --paper-soft: #efeaf7;
+  --code-bg: #eef1f6;
+  --code-ink: #1d2533;
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1117; --surface: #151a22; --ink: #e5e9f0; --muted: #98a2b3; --line: #29303c;
+    --accent: #8ea9ff; --accent-soft: #1b2441; --pass: #63c98f; --pass-soft: #13281d;
+    --warn: #e3a54d; --warn-soft: #2c2213; --paper: #b9a3e6; --paper-soft: #241d33;
+    --code-bg: #0a0d12; --code-ink: #d7deea; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1117; --surface: #151a22; --ink: #e5e9f0; --muted: #98a2b3; --line: #29303c;
+  --accent: #8ea9ff; --accent-soft: #1b2441; --pass: #63c98f; --pass-soft: #13281d;
+  --warn: #e3a54d; --warn-soft: #2c2213; --paper: #b9a3e6; --paper-soft: #241d33;
+  --code-bg: #0a0d12; --code-ink: #d7deea; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15.5px; line-height: 1.6; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 80px; display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 48px; }
+@media (max-width: 900px) { .wrap { grid-template-columns: minmax(0,1fr); gap: 24px; padding-inline: 16px; padding-block: 24px 64px; } }
+
+/* rail */
+nav.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; display: grid; gap: 4px; font-size: 13.5px; }
+nav.rail .label { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-block: 14px 4px; }
+nav.rail a { color: var(--ink); text-decoration: none; padding: 5px 10px; border-radius: 6px; display: flex; gap: 8px; align-items: baseline; }
+nav.rail a:hover, nav.rail a:focus-visible { background: var(--accent-soft); outline: none; }
+nav.rail a .n { font-family: var(--font-mono); color: var(--muted); font-size: 12px; min-width: 1.6em; }
+nav.rail a.done .n { color: var(--pass); }
+@media (max-width: 900px) {
+  nav.rail { position: static; display: flex; flex-wrap: wrap; gap: 6px; }
+  nav.rail .label { display: none; }
+  nav.rail a { border: 1px solid var(--line); background: var(--surface); }
+}
+
+main { min-width: 0; display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 4.5vw, 3rem); font-weight: 700; letter-spacing: -.02em; }
+h2 { font-size: 1.75rem; font-weight: 700; letter-spacing: -.01em; }
+h3 { font-size: 1.05rem; font-weight: 600; font-family: var(--font-body); }
+p { margin: 0; max-width: 70ch; }
+a { color: var(--accent); }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.stack { display: grid; gap: 14px; }
+.stack-lg { display: grid; gap: 28px; }
+.lede { font-size: 1.08rem; color: var(--ink); }
+.muted { color: var(--muted); }
+ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 72ch; }
+code { font-family: var(--font-mono); font-size: .88em; background: var(--code-bg); color: var(--code-ink); padding: 1px 5px; border-radius: 4px; }
+
+/* hero */
+header.hero { display: grid; gap: 18px; padding-bottom: 8px; border-bottom: 1px solid var(--line); padding-block: 0 32px; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
+.facts b { color: var(--ink); font-weight: 600; }
+
+/* chips */
+.chip { display: inline-block; font-family: var(--font-mono); font-size: 11px; letter-spacing: .03em; padding: 1px 7px; border-radius: 999px; white-space: nowrap; vertical-align: 1px; border: 1px solid transparent; }
+.chip.local { color: var(--pass); background: var(--pass-soft); }
+.chip.hosted { color: var(--accent); background: var(--accent-soft); }
+.chip.paper { color: var(--paper); background: var(--paper-soft); }
+.chip.warn { color: var(--warn); background: var(--warn-soft); }
+
+/* week grid: reads like a workflow job graph */
+.week { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.job { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 6px; align-content: start; text-decoration: none; color: var(--ink); }
+.job:hover, .job:focus-visible { border-color: var(--accent); outline: none; }
+.job .top { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+.job .dot { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--muted); }
+.job.done .dot { background: var(--pass); border-color: var(--pass); }
+.job strong { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; line-height: 1.25; }
+.job .exps { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+
+/* models */
+.models { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.model { border-top: 2px solid var(--ink); padding-top: 10px; display: grid; gap: 4px; }
+.model h3 { font-size: 1rem; }
+.model p { font-size: 14.5px; color: var(--muted); }
+
+/* tables */
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 640px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; }
+
+/* day */
+section.day { display: grid; gap: 22px; scroll-margin-top: 20px; }
+.dayhead { display: grid; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.dayhead .row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; }
+.timebar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; width: 100%; max-width: 420px; background: var(--line); }
+.timebar span:nth-child(1) { background: var(--accent); }
+.timebar span:nth-child(2) { background: var(--pass); }
+.timebar span:nth-child(3) { background: var(--paper); }
+.timekey { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+.timekey i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.donebox { display: inline-flex; gap: 8px; align-items: center; font-size: 13.5px; cursor: pointer; user-select: none; }
+.donebox input { width: 16px; height: 16px; accent-color: var(--pass); }
+
+.two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 28px; }
+@media (max-width: 760px) { .two { grid-template-columns: minmax(0,1fr); } }
+.two > * { min-width: 0; }
+
+.block { display: grid; gap: 10px; }
+.block > h3 { display: flex; gap: 8px; align-items: baseline; }
+.block > h3 .eyebrow { font-size: 11px; }
+
+pre { margin: 0; background: var(--code-bg); color: var(--code-ink); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; tab-size: 2; }
+pre .c { color: var(--muted); font-style: italic; }
+.snip { display: grid; gap: 6px; min-width: 0; }
+.snip .cap { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.snips { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+
+.note { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; font-size: 14.5px; max-width: 80ch; }
+.note b { color: var(--warn); }
+.lens { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; display: grid; gap: 4px; font-size: 14.5px; max-width: 80ch; }
+.lens .eyebrow { color: var(--accent); font-size: 11px; }
+.deliver { border: 1px dashed var(--pass); border-radius: 10px; padding: 12px 16px; display: grid; gap: 6px; font-size: 14.5px; }
+.deliver .eyebrow { color: var(--pass); }
+
+.reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 6px 24px; padding: 0; list-style: none; max-width: none; }
+.reads li { font-size: 14px; padding-left: 0; }
+.reads li span { color: var(--muted); }
+
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 18px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+<nav class="rail" aria-label="Course sections">
+  <span class="label">Start</span>
+  <a href="#rules"><span class="n">·</span>Ground rules</a>
+  <a href="#models"><span class="n">·</span>Mental models</a>
+  <a href="#standins"><span class="n">D0</span>Snowflake setup</a>
+  <span class="label">Week</span>
+  <a href="#d1" data-day="d1"><span class="n">D1</span>Fast feedback</a>
+  <a href="#d2" data-day="d2"><span class="n">D2</span>Identity &amp; schema change</a>
+  <a href="#d3" data-day="d3"><span class="n">D3</span>IaC &amp; deploy tools</a>
+  <a href="#d4" data-day="d4"><span class="n">D4</span>PR envs, CI &amp; quality</a>
+  <a href="#d5" data-day="d5"><span class="n">D5</span>Promotion &amp; cutover</a>
+  <a href="#d6" data-day="d6"><span class="n">D6</span>Package, schedule, secure</a>
+  <a href="#d7" data-day="d7"><span class="n">D7</span>Measure &amp; capstone</a>
+  <span class="label">After</span>
+  <a href="#library"><span class="n">·</span>Library</a>
+</nav>
+
+<main>
+<header class="hero">
+  <span class="eyebrow">exp-devops-cicd · course outline</span>
+  <h1>Seven-Day Data DevOps</h1>
+  <p class="lede">A one-week course on the patterns behind CI/CD for data platforms, for an engineer who already ships pipelines. You will learn the frameworks first and the syntax second. Snowflake runs for real on a 30-day free trial account. Everything else is free software or a free tier, and the few paid-only features are written up as designs instead of run.</p>
+  <div class="facts">
+    <span><b>7</b> days</span><span><b>~6 h</b> per day</span><span><b>15</b> experiments</span><span><b>$0</b> spend</span><span>home stack <b>GitHub Actions + Snowflake trial</b></span>
+  </div>
+</header>
+
+<section class="stack-lg" aria-label="Week at a glance">
+  <div class="stack"><span class="eyebrow">Week at a glance</span><h2>The run graph</h2>
+  <p class="muted">Each day builds on the one before it, like jobs with <code>needs:</code>. Tick a day off in its header and its dot turns green. Progress is saved in this browser only.</p></div>
+  <div class="week">
+    <a class="job" href="#d1" data-day="d1"><div class="top"><span>day 1</span><span class="dot"></span></div><strong>Fast feedback loops</strong><span class="exps">exp 00 · 01</span></a>
+    <a class="job" href="#d2" data-day="d2"><div class="top"><span>day 2</span><span class="dot"></span></div><strong>Identity and schema change</strong><span class="exps">exp 02 · 03</span></a>
+    <a class="job" href="#d3" data-day="d3"><div class="top"><span>day 3</span><span class="dot"></span></div><strong>Infra as code and platform deploy tools</strong><span class="exps">exp 04 · 14</span></a>
+    <a class="job" href="#d4" data-day="d4"><div class="top"><span>day 4</span><span class="dot"></span></div><strong>PR environments, CI and quality gates</strong><span class="exps">exp 06 · 05 · 07</span></a>
+    <a class="job" href="#d5" data-day="d5"><div class="top"><span>day 5</span><span class="dot"></span></div><strong>Promotion and atomic cutover</strong><span class="exps">exp 08 · 09</span></a>
+    <a class="job" href="#d6" data-day="d6"><div class="top"><span>day 6</span><span class="dot"></span></div><strong>Package, schedule, secure</strong><span class="exps">exp 10 · 11 · 12</span></a>
+    <a class="job" href="#d7" data-day="d7"><div class="top"><span>day 7</span><span class="dot"></span></div><strong>Measure it, then wire it end to end</strong><span class="exps">exp 13 · capstone</span></a>
+  </div>
+</section>
+
+<section id="rules" class="stack-lg">
+  <div class="stack"><span class="eyebrow">Ground rules</span><h2>How the week runs</h2></div>
+  <div class="two">
+    <div class="block">
+      <h3>Three lanes, chosen per lab</h3>
+      <ul>
+        <li><span class="chip hosted">free hosted</span> <b>Public GitHub repo + Snowflake trial.</b> Standard runners have unlimited free minutes on public repos, and they can reach Snowflake over the internet, so most labs run end to end here. Required reviewers on private repos need a paid plan, so keep the repo public. Put Snowflake credentials in <i>environment</i> secrets; fork PRs never receive them.</li>
+        <li><span class="chip local">local</span> <b>Laptop tools.</b> Use <code>act</code>, gitlab-ci-local and Jenkins in Docker for the CI comparisons. Run Postgres in Docker only to compare migration tools that need a second database.</li>
+        <li><span class="chip paper">paper</span> <b>Design only.</b> For paid or trial-blocked features (dbt Cloud CI, Dagster+, possibly SPCS), write the real config and explain why it would work.</li>
+      </ul>
+    </div>
+    <div class="block">
+      <h3>Daily rhythm</h3>
+      <ul>
+        <li><b>1.5 h frameworks.</b> Read the models and sources for the day. Aim to explain the trade-off without notes.</li>
+        <li><b>3.5 h lab.</b> Fill in the experiment README: question, setup, the <em>What I tested</em> table and gotchas.</li>
+        <li><b>1 h write-up.</b> One ADR in <code>docs/adr/</code>, one matrix in <code>docs/comparisons/</code>. The write-up is the deliverable, not the code.</li>
+      </ul>
+      <div class="note"><b>Treat trial expiry as a disaster-recovery drill.</b> The trial account ends after 30 days. If <code>shared/snowflake/bootstrap/</code> plus your Terraform and migrations can rebuild a fresh trial in one run, you have proven that your platform is fully defined in code. Run that rebuild on purpose at least once.</div>
+    </div>
+  </div>
+</section>
+
+<section id="models" class="stack-lg">
+  <div class="stack"><span class="eyebrow">Mental models</span><h2>Seven ideas that run through every day</h2>
+  <p class="muted">Tools change every couple of years, but these ideas don't. When you compare tools on any day, ask which of these ideas each tool builds in and which it leaves to you.</p></div>
+  <div class="models">
+    <div class="model"><h3>1 · Code, state, data</h3><p>You deploy three different things. Code can be redeployed freely. Schema and grants are state, which you migrate. Data can't be redeployed at all. DevOps for data is mostly about managing the last two.</p></div>
+    <div class="model"><h3>2 · The feedback ladder</h3><p>Checks run at four points: pre-commit (seconds), PR CI (minutes), deploy gate, runtime monitor. Every check belongs on the lowest step that can catch the problem.</p></div>
+    <div class="model"><h3>3 · Build once, promote the artifact</h3><p>Dev, UAT and prod should receive the same pinned bundle, such as a compiled manifest, a migration set or an image digest. Rebuilding for each environment leads to drift.</p></div>
+    <div class="model"><h3>4 · Imperative vs declarative</h3><p>Imperative tools run the steps you write. Declarative tools compare what you declared with what exists and apply the difference. The choice comes up at every layer: pipelines, infra, schema, transforms, orchestration, deploys. Each day has a short note on where it appears.</p></div>
+    <div class="model"><h3>5 · The isolation spectrum</h3><p>From least to most isolated: shared dev, schema per developer, clone per PR, virtual or branched data. More isolation means more trust in CI, at the cost of more lifecycle work.</p></div>
+    <div class="model"><h3>6 · Identity over secrets</h3><p>Replace a stored credential with a trust policy on claims: issuer, audience and subject. The best secret is one that never existed.</p></div>
+    <div class="model"><h3>7 · Roll forward, cut over atomically</h3><p>Rolling data back is a myth. Build beside prod, check the result, then swap a pointer. Time Travel is a safety net, not a release mechanism.</p></div>
+  </div>
+</section>
+
+<section id="standins" class="stack-lg">
+  <div class="stack"><span class="eyebrow">Day 0 · 30 minutes</span><h2>Snowflake trial setup and what's real</h2>
+  <p class="muted">Before Day 1, create the trial (Enterprise edition, any cloud) and run the bootstrap below as ACCOUNTADMIN. Everything after that uses the roles it creates, never ACCOUNTADMIN.</p></div>
+  <div class="two">
+    <div class="snip"><div class="cap"><span>shared/snowflake/bootstrap/00_account.sql</span><span class="chip hosted">real</span></div>
+<pre><span class="c">-- Cost guardrail: hard stop well inside the trial credits</span>
+CREATE RESOURCE MONITOR exp_monitor WITH CREDIT_QUOTA = 50
+  TRIGGERS ON 80 PERCENT DO NOTIFY
+           ON 100 PERCENT DO SUSPEND_IMMEDIATE;
+
+CREATE WAREHOUSE exp_wh WAREHOUSE_SIZE = XSMALL
+  AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE
+  RESOURCE_MONITOR = exp_monitor;
+
+<span class="c">-- One role per pipeline concern, not one god role</span>
+CREATE ROLE deployer;      <span class="c">-- CI: migrations, dbt, swaps</span>
+CREATE ROLE infra_admin;   <span class="c">-- Terraform: roles, warehouses, dbs</span>
+GRANT ROLE deployer, infra_admin TO ROLE SYSADMIN;
+GRANT USAGE ON WAREHOUSE exp_wh TO ROLE deployer;
+GRANT CREATE DATABASE ON ACCOUNT TO ROLE deployer;  <span class="c">-- PR clones</span>
+
+CREATE DATABASE analytics_prod;
+GRANT OWNERSHIP ON DATABASE analytics_prod TO ROLE deployer;</pre></div>
+    <div class="block">
+      <h3>Secrets layout in GitHub</h3>
+      <ul>
+        <li><b>Repo variables</b> (not secret): <code>SNOWFLAKE_ACCOUNT</code>, <code>SNOWFLAKE_WAREHOUSE</code>.</li>
+        <li><b>Environment secrets</b> on <code>dev</code>, <code>uat</code>, <code>prod</code>: until Day 2 replaces them with OIDC, the key-pair private key for <code>gha_deployer</code>.</li>
+        <li><b>Locally</b>: <code>~/.snowflake/connections.toml</code> (gitignored), used by Snowflake CLI and the Python connector.</li>
+      </ul>
+      <div class="note"><b>Keep credit use low.</b> The 30-day trial includes a few hundred dollars of credits. A week of XSMALL labs with 60-second auto-suspend uses a small fraction of that, so the resource monitor is a guardrail you hope never fires.</div>
+    </div>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Capability</th><th>This week</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>SQL, RBAC, warehouses</td><td><span class="chip hosted">real</span> Snowflake trial</td><td>Use the deployer and infra_admin roles, never ACCOUNTADMIN, in CI</td></tr>
+      <tr><td>Zero-copy clone, SWAP, Time Travel</td><td><span class="chip hosted">real</span></td><td>Enterprise edition trial gives up to 90-day Time Travel</td></tr>
+      <tr><td>Workload identity (OIDC)</td><td><span class="chip hosted">real</span> GitHub token to Snowflake service user</td><td>Falls back to key-pair if the feature isn't enabled on your trial</td></tr>
+      <tr><td>Tasks, Alerts</td><td><span class="chip hosted">real</span></td><td>Deploy them through migrations like any other object</td></tr>
+      <tr><td>Fast local loop</td><td><span class="chip local">local</span> DuckDB, <a href="https://github.com/tekumara/fakesnow">fakesnow</a></td><td>Unit tests that need no warehouse or credits</td></tr>
+      <tr><td>Flyway, Liquibase, Atlas comparison</td><td><span class="chip local">local</span> Postgres in Docker</td><td>Try Snowflake too if the free edition supports it. Note that <b>Snowflake DDL auto-commits</b> while Postgres rolls back.</td></tr>
+      <tr><td>Databricks Asset Bundles</td><td><span class="chip hosted">real</span> Databricks Free Edition</td><td>Serverless only and has usage limits; check what bundles can deploy there</td></tr>
+      <tr><td>AWS (CDK, CloudFormation)</td><td><span class="chip local">local</span> <code>cdk synth</code> + LocalStack; <span class="chip hosted">real</span> only with an AWS free-plan account</td><td>Set a billing alarm before deploying anything real</td></tr>
+      <tr><td>SPCS</td><td><span class="chip paper">paper</span></td><td>Usually unavailable on trial accounts; try it, then write the spec</td></tr>
+      <tr><td>dbt Cloud CI, Dagster+ branch deploys</td><td><span class="chip paper">paper</span></td><td>Compare against dbt Core and Dagster OSS</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ================= DAY 1 ================= -->
+<section id="d1" class="day">
+  <div class="dayhead">
+    <span class="eyebrow">Day 1 · experiments 00, 01</span>
+    <div class="row"><h2>Fast feedback loops</h2><label class="donebox"><input type="checkbox" id="done-d1" data-day="d1"> Day done</label></div>
+    <div class="timebar" aria-hidden="true"><span style="width:25%"></span><span style="width:58%"></span><span style="width:17%"></span></div>
+    <div class="timekey"><span><i style="background:var(--accent)"></i>1.5 h frameworks</span><span><i style="background:var(--pass)"></i>3.5 h lab</span><span><i style="background:var(--paper)"></i>1 h write-up</span></div>
+  </div>
+  <p class="lede">Every CI platform is built from the same seven primitives: <b>trigger, runner, job graph, cache, artifact, secret, environment</b>. Learn them once and the four platforms become a syntax lookup. Today you build one pipeline and port it three times, so you can see the differences that are real.</p>
+  <div class="lens"><span class="eyebrow">Imperative vs declarative</span><p>Pipeline YAML declares the job graph: triggers, needs, matrix. The <code>run:</code> steps inside it are imperative scripts. Jenkins offers both styles (Scripted Groovy vs Declarative pipeline). Keep the logic in scripts that the YAML calls, so it runs locally with one command and moves between platforms with little change.</p></div>
+  <div class="two">
+    <div class="block"><h3>Frameworks</h3>
+      <ul>
+        <li><b>Feedback ladder in practice.</b> Lint and secret scans in pre-commit. Unit tests and compile in PR CI. Anything that needs a warehouse happens later.</li>
+        <li><b>Path-scoped CI in a monorepo.</b> Use <code>paths:</code> filters, <code>concurrency</code> to cancel superseded runs, and caching keyed on lock files.</li>
+        <li><b>How each platform shares pipeline code.</b> GHA uses reusable workflows and composite actions. GitLab uses <code>include</code> and CI components. Jenkins uses shared libraries. Azure uses templates. This is the most important difference between platforms at scale.</li>
+        <li><b>Hosted vs self-hosted runners.</b> Consider cost, network reach to private data, and isolation.</li>
+      </ul>
+    </div>
+    <div class="block"><h3>Lab</h3>
+      <ol>
+        <li><span class="chip local">local</span> pre-commit with sqlfluff (Snowflake dialect works offline, so this is a real check), ruff and gitleaks. Commit a bad SQL file and watch it get blocked.</li>
+        <li><span class="chip hosted">free hosted</span> Workflow <code>exp01-ci.yml</code>: lint, then a pytest matrix with a pip cache. Record cold vs warm run times.</li>
+        <li><span class="chip local">local</span> Run the same workflow with <code>act</code>. Note what act can't do: OIDC, environment approvals, some contexts.</li>
+        <li><span class="chip local">local</span> Port it to <code>.gitlab-ci.yml</code> and run it with <a href="https://github.com/firecow/gitlab-ci-local">gitlab-ci-local</a>. Port it to a <code>Jenkinsfile</code> on <code>jenkins/jenkins:lts</code> in Docker.</li>
+        <li><span class="chip paper">paper</span> Translate it to <code>azure-pipelines.yml</code>. Microsoft-hosted minutes need a request process, so don't run it.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="snips">
+    <div class="snip"><div class="cap"><span>.github/workflows/exp01-ci.yml</span><span class="chip hosted">GHA</span></div>
+<pre>name: exp01-ci
+on:
+  pull_request:
+    paths: ["experiments/01-*/**", ".github/workflows/exp01-*.yml"]
+concurrency:                     <span class="c"># kill superseded runs on the same PR</span>
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read                 <span class="c"># least privilege by default</span>
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install sqlfluff ruff
+      - run: sqlfluff lint experiments/01-*/sql --dialect snowflake
+  test:
+    needs: lint                  <span class="c"># the job graph</span>
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -r requirements.txt &amp;&amp; pytest</pre></div>
+    <div class="snip"><div class="cap"><span>.gitlab-ci.yml · same primitives</span><span class="chip local">gitlab-ci-local</span></div>
+<pre>stages: [lint, test]            <span class="c"># job graph = stages (or needs:)</span>
+
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+
+lint:
+  stage: lint
+  image: python:3.12             <span class="c"># runner = container image</span>
+  interruptible: true
+  rules:
+    - changes: ["experiments/01-*/**"]   <span class="c"># = paths:</span>
+  cache:
+    key:
+      files: [requirements.txt]
+    paths: [.cache/pip]
+  variables:
+    PIP_CACHE_DIR: .cache/pip
+  script:
+    - pip install sqlfluff ruff
+    - sqlfluff lint experiments/01-*/sql --dialect snowflake
+
+test:
+  stage: test
+  image: python:${PY}
+  parallel:
+    matrix:
+      - PY: ["3.11", "3.12"]
+  script:
+    - pip install -r requirements.txt &amp;&amp; pytest</pre></div>
+    <div class="snip"><div class="cap"><span>.pre-commit-config.yaml</span><span class="chip local">run pre-commit autoupdate</span></div>
+<pre>repos:
+  - repo: https://github.com/sqlfluff/sqlfluff
+    rev: 3.2.5                   <span class="c"># autoupdate pins latest</span>
+    hooks:
+      - id: sqlfluff-lint
+        args: [--dialect, snowflake]
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.0
+    hooks:
+      - id: ruff
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks</pre></div>
+  </div>
+  <div class="block"><h3>CI platform trade-offs <span class="eyebrow">fill docs/comparisons/ci-platforms.md</span></h3>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>GitHub Actions</th><th>GitLab CI</th><th>Jenkins</th><th>Azure Pipelines</th></tr></thead>
+    <tbody>
+      <tr><td>Hosting</td><td>SaaS, hosted or self-hosted runners</td><td>SaaS or fully self-managed</td><td>Self-managed only</td><td>SaaS, MS or self-hosted agents</td></tr>
+      <tr><td>Reuse</td><td>Reusable workflows, composite actions, Marketplace</td><td><code>include</code>, CI/CD components</td><td>Groovy shared libraries</td><td>YAML templates, extends</td></tr>
+      <tr><td>Cloud identity</td><td>Native OIDC</td><td>Native OIDC (<code>id_tokens</code>)</td><td>Plugins</td><td>Workload identity service connections</td></tr>
+      <tr><td>Where it wins</td><td>Code already on GitHub, ecosystem</td><td>Single platform, air-gapped installs</td><td>Legacy, unusual on-prem needs</td><td>Microsoft / Azure shops</td></tr>
+      <tr><td>Pain</td><td>Third-party action supply chain</td><td>Rules syntax sprawl</td><td>Plugin upkeep, you run it</td><td>Classic vs YAML split</td></tr>
+    </tbody>
+  </table></div></div>
+  <div class="deliver"><span class="eyebrow">Deliverable</span>ADR-001 "CI platform for a Snowflake data team". Defend GHA, and name the condition that would make you pick GitLab instead.</div>
+  <div class="block"><h3>Read</h3><ul class="reads">
+    <li><a href="https://martinfowler.com/articles/continuousIntegration.html">Continuous Integration</a> <span>· Fowler, the original framing</span></li>
+    <li><a href="https://docs.github.com/en/actions/using-workflows/reusing-workflows">Reusing workflows</a> <span>· GitHub docs</span></li>
+    <li><a href="https://github.com/nektos/act">nektos/act</a> <span>· run GHA locally</span></li>
+    <li><a href="https://docs.gitlab.com/ci/">GitLab CI/CD</a> <span>· skim pipelines + components</span></li>
+    <li><a href="https://www.jenkins.io/doc/book/pipeline/">Jenkins Pipeline</a> <span>· declarative syntax</span></li>
+    <li><a href="https://learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema/">Azure Pipelines YAML schema</a></li>
+    <li><a href="https://docs.sqlfluff.com">SQLFluff</a> · <a href="https://pre-commit.com">pre-commit</a></li>
+  </ul></div>
+</section>
+
+<!-- ================= DAY 2 ================= -->
+<section id="d2" class="day">
+  <div class="dayhead">
+    <span class="eyebrow">Day 2 · experiments 02, 03</span>
+    <div class="row"><h2>Identity and schema change</h2><label class="donebox"><input type="checkbox" id="done-d2" data-day="d2"> Day done</label></div>
+    <div class="timebar" aria-hidden="true"><span style="width:25%"></span><span style="width:58%"></span><span style="width:17%"></span></div>
+    <div class="timekey"><span><i style="background:var(--accent)"></i>1.5 h frameworks</span><span><i style="background:var(--pass)"></i>3.5 h lab</span><span><i style="background:var(--paper)"></i>1 h write-up</span></div>
+  </div>
+  <p class="lede">These two topics decide whether a data CI system is safe to automate at all: how the pipeline proves who it is, and how it changes things that keep state. In the morning, learn the move from long-lived passwords to federated identity. In the afternoon, compare imperative and declarative schema change.</p>
+  <div class="lens"><span class="eyebrow">Imperative vs declarative</span><p>Day 2 covers schema change. Flyway, Liquibase and schemachange are imperative: they replay a history of steps. Atlas and Snowflake DCM are declarative: they compare the target state with the database and apply the difference. The rename exercise shows each approach's weak spot.</p></div>
+  <div class="two">
+    <div class="block"><h3>Frameworks</h3>
+      <ul>
+        <li><b>The secret-zero ladder.</b> Password secret, then key-pair (rotatable, still stored), then OIDC (nothing stored). Trust becomes a policy over <code>iss</code>, <code>aud</code> and <code>sub</code>.</li>
+        <li><b>Subject claim design.</b> <code>repo:o/r:environment:prod</code> ties prod access to a gated environment. <code>repo:o/r:ref:refs/heads/main</code> ties it to a branch. Pick environment-based subjects for prod.</li>
+        <li><b>Migration taxonomy.</b> Versioned (runs once, in order), repeatable (re-runs on checksum change), always. Every tool keeps a history table, and that table is your state file.</li>
+        <li><b>Expand/contract.</b> Split each breaking change into backwards-compatible steps, so deploys and consumers are decoupled.</li>
+        <li><b>Rollback is roll-forward.</b> Undo scripts rarely survive contact with real data.</li>
+      </ul>
+    </div>
+    <div class="block"><h3>Lab</h3>
+      <ol>
+        <li><span class="chip hosted">real</span> Start with key-pair: create <code>gha_deployer</code> with an RSA public key and store the private key as a <code>prod</code> environment secret. Connect from a workflow.</li>
+        <li><span class="chip hosted">real</span> Replace it with OIDC. First verify the GitHub token yourself (snippet below) so you know exactly what Snowflake checks. Then create the <code>WORKLOAD_IDENTITY</code> user and connect with no stored secret. Run from a different environment and watch the login fail.</li>
+        <li><span class="chip hosted">real</span> Run <b>schemachange</b> against Snowflake: three changes (create, add column, rename via expand/contract), applied from CI.</li>
+        <li><span class="chip hosted">real</span> Put a failing statement halfway through a multi-statement migration. Snowflake DDL auto-commits, so inspect the partial state left behind. Then make the script idempotent (<code>IF NOT EXISTS</code>, <code>CREATE OR ALTER</code>) so a re-run recovers.</li>
+        <li><span class="chip local">local</span> Run the same three changes through <b>Flyway CE</b>, <b>Liquibase</b> and <b>Atlas</b> (declarative) on Docker Postgres, and compare the experience.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="snips">
+    <div class="snip"><div class="cap"><span>OIDC: get a token without ever printing it</span><span class="chip hosted">GHA</span></div>
+<pre>permissions:
+  id-token: write                <span class="c"># lets the job request a JWT</span>
+  contents: read
+jobs:
+  whoami:
+    runs-on: ubuntu-latest
+    environment: prod            <span class="c"># becomes part of the sub claim</span>
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&amp;audience=snowflakecomputing.com" \
+            | jq -r .value &gt; token.jwt
+          pip install "pyjwt[crypto]"
+          python experiments/02-auth-oidc-snowflake/src/verify.py token.jwt</pre></div>
+    <div class="snip"><div class="cap"><span>src/verify.py · what Snowflake does for you</span><span class="chip hosted">real token</span></div>
+<pre>import sys, jwt
+from jwt import PyJWKClient
+
+ISSUER = "https://token.actions.githubusercontent.com"
+token = open(sys.argv[1]).read().strip()
+
+key = PyJWKClient(f"{ISSUER}/.well-known/jwks") \
+        .get_signing_key_from_jwt(token).key
+claims = jwt.decode(token, key, algorithms=["RS256"],
+                    audience="snowflakecomputing.com", issuer=ISSUER)
+
+<span class="c"># The trust policy. In Snowflake this lives on the user object.</span>
+expected = "repo:&lt;you&gt;/exp-devops-cicd:environment:prod"
+assert claims["sub"] == expected, f"rejected sub={claims['sub']}"
+print({k: claims[k] for k in ("sub", "ref", "environment", "run_id")})</pre></div>
+    <div class="snip"><div class="cap"><span>Snowflake side · check current docs for syntax</span><span class="chip hosted">real</span></div>
+<pre>CREATE USER gha_deployer
+  TYPE = SERVICE
+  DEFAULT_ROLE = deployer
+  WORKLOAD_IDENTITY = (
+    TYPE    = OIDC
+    ISSUER  = 'https://token.actions.githubusercontent.com'
+    SUBJECT = 'repo:&lt;you&gt;/exp-devops-cicd:environment:prod'
+  );
+<span class="c">-- compare: key-pair = RSA_PUBLIC_KEY='MIIB...' + a stored private key</span></pre></div>
+    <div class="snip"><div class="cap"><span>Imperative migrations: layout + expand/contract</span><span class="chip local">Flyway / schemachange</span></div>
+<pre>migrations/
+  V1.0.0__create_orders.sql      <span class="c">-- versioned: once, in order</span>
+  V1.1.0__expand_customer_key.sql
+  V1.2.0__contract_cust_id.sql
+  R__vw_orders_enriched.sql      <span class="c">-- repeatable: on checksum change</span>
+  A__grants.sql                  <span class="c">-- always (schemachange only)</span>
+
+<span class="c">-- V1.1.0 expand: add the new column, backfill, keep the old one</span>
+ALTER TABLE orders ADD COLUMN customer_key VARCHAR;
+UPDATE orders SET customer_key = cust_id;
+<span class="c">-- ...consumers move to customer_key over N releases...</span>
+
+<span class="c">-- V1.2.0 contract: drop the old column only once nobody reads it</span>
+ALTER TABLE orders DROP COLUMN cust_id;</pre></div>
+    <div class="snip"><div class="cap"><span>Declarative: desired state, tool computes the diff</span><span class="chip local">Atlas on Postgres</span></div>
+<pre><span class="c"># schema.sql is the desired end state, not a change log</span>
+atlas schema apply \
+  --url "postgres://postgres:postgres@localhost:5432/analytics_prod?sslmode=disable" \
+  --to file://schema.sql \
+  --dev-url "docker://postgres/16/dev"
+
+<span class="c"># Exercise: rename a column in schema.sql and read the plan.
+# A diff engine sees DROP + ADD, not RENAME. That is exactly
+# the data-loss risk you must review in declarative tools.</span></pre></div>
+  </div>
+  <div class="block"><h3>Migration tool trade-offs</h3>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>schemachange</th><th>Flyway CE</th><th>Liquibase</th><th>Declarative (Atlas, Snowflake DCM)</th></tr></thead>
+    <tbody>
+      <tr><td>Model</td><td>Imperative, V/R/A scripts + Jinja</td><td>Imperative, V/R scripts</td><td>Imperative changesets (SQL/YAML/XML)</td><td>Desired state + computed diff</td></tr>
+      <tr><td>Scope</td><td>Snowflake only, Python</td><td>Many databases, JVM/CLI</td><td>Many databases, JVM/CLI</td><td>Atlas: many; DCM: Snowflake</td></tr>
+      <tr><td>Strength</td><td>Simple, Snowflake-native, Snowflake Labs project</td><td>Mature conventions, wide adoption</td><td>Preconditions, contexts, rollback blocks</td><td>Reviewable end state, drift visible</td></tr>
+      <tr><td>Risk</td><td>No dry-run plan; history table is the only state</td><td>Many useful features are paid editions</td><td>Verbose; license terms have shifted</td><td>Renames and data moves need hints</td></tr>
+    </tbody>
+  </table></div></div>
+  <div class="deliver"><span class="eyebrow">Deliverable</span>ADR-002 "CI auth to Snowflake" (OIDC with environment-scoped subject, key-pair fallback). ADR-003 "Schema change approach": state when you'd pick declarative.</div>
+  <div class="block"><h3>Read</h3><ul class="reads">
+    <li><a href="https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/about-security-hardening-with-openid-connect">About OIDC in GitHub Actions</a> <span>· claims reference</span></li>
+    <li><a href="https://docs.snowflake.com/en/user-guide/workload-identity-federation">Snowflake workload identity federation</a></li>
+    <li><a href="https://docs.snowflake.com/en/user-guide/key-pair-auth">Snowflake key-pair auth</a></li>
+    <li><a href="https://martinfowler.com/articles/evodb.html">Evolutionary Database Design</a> <span>· Sadalage &amp; Fowler</span></li>
+    <li><a href="https://martinfowler.com/bliki/ParallelChange.html">Parallel Change</a> <span>· expand/contract</span></li>
+    <li><a href="https://github.com/Snowflake-Labs/schemachange">schemachange</a> · <a href="https://documentation.red-gate.com/fd">Flyway</a> · <a href="https://docs.liquibase.com">Liquibase</a> · <a href="https://atlasgo.io">Atlas</a></li>
+  </ul></div>
+</section>
+
+<!-- ================= DAY 3 ================= -->
+<section id="d3" class="day">
+  <div class="dayhead">
+    <span class="eyebrow">Day 3 · experiments 04, 14</span>
+    <div class="row"><h2>Infra as code and platform deploy tools</h2><label class="donebox"><input type="checkbox" id="done-d3" data-day="d3"> Day done</label></div>
+    <div class="timebar" aria-hidden="true"><span style="width:24%"></span><span style="width:64%"></span><span style="width:12%"></span></div>
+    <div class="timekey"><span><i style="background:var(--accent)"></i>1.5 h frameworks</span><span><i style="background:var(--pass)"></i>4 h lab (2 h IaC, 2 h exp 14)</span><span><i style="background:var(--paper)"></i>45 min write-up</span></div>
+  </div>
+  <p class="lede">The main question today is who owns which objects, and which tool deploys them. On a mature Snowflake platform, IaC owns the account (warehouses, roles, grants, databases), migrations own the tables, and dbt owns the models. In the afternoon you deploy one small workload with five tools: Terraform, Snowflake's own tooling, a Snowflake Native App, a Databricks Asset Bundle and AWS CDK. Then compare how each handles state, environments and rollback.</p>
+  <div class="lens"><span class="eyebrow">Imperative vs declarative</span><p>This is the main day for the topic. See <i>Imperative vs declarative across the stack</i> below. Run one set of changes through an imperative script, Terraform and <code>CREATE OR ALTER</code>, and note which approach breaks on which change.</p></div>
+  <div class="two">
+    <div class="block"><h3>Frameworks</h3>
+      <ul>
+        <li><b>Imperative vs declarative, everywhere.</b> Declarative tools keep working toward a target state, while imperative scripts just run their steps. Pulumi is a hybrid: imperative code that <i>produces</i> a declarative desired state. Terraform still offers imperative escape hatches (<code>local-exec</code>, raw-SQL resources), and each use is a spot where drift detection goes blind.</li>
+        <li><b>The three-tool boundary.</b> IaC owns account objects, migrations own tables, dbt owns models. Write down which tool owns each object type.</li>
+        <li><b>Plan as the PR artifact.</b> Reviewers approve the plan, not the HCL. Apply only the plan file that was reviewed.</li>
+        <li><b>Platform layer vs workload layer.</b> Terraform is strongest at the platform layer: accounts, workspaces, IAM, networking, warehouses, grants. Native tools (Databricks Asset Bundles, Snowflake CLI and Git integration, Native Apps, AWS CDK) are strongest at the workload layer, where code and the jobs that run it are versioned and deployed as one unit. Most mature teams use both and split them along this line.</li>
+        <li><b>What gets deployed.</b> Infrastructure (Terraform), a workload (DABs, Snowflake CLI, CDK) or a product installed in other accounts (Native Apps). A product needs upgrade safety and versioning more than it needs environments.</li>
+        <li><b>Where state lives shapes how things fail.</b> A state file you host can be lost or locked. Server-side stacks (CloudFormation) roll back on their own but can get stuck. Bundle state stored in the workspace ties a deploy to that workspace. When the account itself is the state (Snowflake scripts), you get no drift view.</li>
+        <li><b>Per-developer isolation: built in or bolted on.</b> DAB <code>mode: development</code> and CDK stages give each developer a copy without extra work. With Snowflake scripts and Terraform you build it yourself with naming conventions.</li>
+        <li><b>State and blast radius.</b> Split state by lifecycle (account, then per-domain). Lock the state. Run drift detection on a schedule with <code>plan -detailed-exitcode</code>.</li>
+      </ul>
+    </div>
+    <div class="block"><h3>Lab</h3>
+      <ol>
+        <li><span class="chip hosted">real</span> Terraform or OpenTofu with the Snowflake provider, running as <code>infra_admin</code>: roles, warehouse, grants. Plan on PR and post it as a comment; apply on merge. Keep state in a local file for the week and note why a team needs a remote, locked backend.</li>
+        <li><span class="chip hosted">real</span> Drift drill: run a <code>GRANT</code> by hand in Snowsight, then catch it with a scheduled <code>plan -detailed-exitcode</code> (exit code 2).</li>
+        <li><span class="chip local">local</span> Guardrail tests with <code>mock_provider</code> in <code>terraform test</code>. They run in seconds and need no credentials, so they can gate every PR.</li>
+        <li><span class="chip hosted">real</span> <b>Same objects, three ways.</b> Manage a warehouse, a role and a table with (a) a plain SQL script, (b) Terraform and (c) <code>CREATE OR ALTER</code>. Put each through the same changes: re-run with nothing changed, resize the warehouse, rename the role, delete the object from code, a manual change in Snowsight, and drop a column from the table definition. Record which approach is idempotent, shows a preview, detects drift and handles deletes, and which one loses data. Write it up in <code>docs/comparisons/imperative-vs-declarative.md</code>.</li>
+        <li><span class="chip local">local</span> <i>Optional:</i> Pulumi with a local backend (<code>pulumi login --local</code>), the same roles in Python. Compare the review experience.</li>
+        <li><span class="chip hosted">real</span> <b>Exp 14: one workload, five deploy tools.</b> The workload is a daily job that reads a CSV, transforms it and writes a table. Deploy it to a dev and a prod target from GitHub Actions with each tool below, then fill in the comparison table.</li>
+        <li><span class="chip hosted">real</span> <b>Snowflake native:</b> a Git repository object pointed at this public repo, then <code>EXECUTE IMMEDIATE FROM</code> with an <code>env</code> variable, creating a procedure and a task.</li>
+        <li><span class="chip hosted">real</span> <b>Snowflake Native App:</b> package the same logic as an app. Iterate with <code>snow app run</code>, cut version <code>v1</code>, ship a patch, then roll back by pointing the release directive at the old patch. Check that the trial allows the app framework.</li>
+        <li><span class="chip hosted">real</span> <b>Databricks Asset Bundle</b> on Databricks Free Edition: <code>databricks bundle init</code>, then deploy a <code>dev</code> target (development mode) and a <code>prod</code> target. Check Free Edition limits first.</li>
+        <li><span class="chip local">local</span> <b>AWS CDK:</b> S3 + Lambda + a daily EventBridge rule. Run <code>cdk synth</code> offline and read the CloudFormation it produces. Deploy for real only if you have an AWS free-plan account, using GitHub OIDC to assume a role. LocalStack is the offline option.</li>
+        <li><span class="chip local">local</span> <b>Terraform for all three:</b> the same resources with the Snowflake, Databricks and AWS providers in one root module, tested with <code>mock_provider</code>. Note what Terraform does well (one plan across clouds) and badly (shipping code).</li>
+      </ol>
+    </div>
+  </div>
+  <div class="snips">
+    <div class="snip"><div class="cap"><span>main.tf + tests/guardrails.tftest.hcl</span><span class="chip local">no account needed</span></div>
+<pre>terraform {
+  required_providers {
+    snowflake = { source = "snowflakedb/snowflake" }
+  }
+}
+
+resource "snowflake_warehouse" "transform" {
+  name           = "TRANSFORM_WH"
+  warehouse_size = "XSMALL"
+  auto_suspend   = 60
+}
+
+<span class="c"># tests/guardrails.tftest.hcl  (Terraform 1.7+ / OpenTofu)</span>
+mock_provider "snowflake" {}
+
+run "experiment_warehouses_stay_cheap" {
+  command = plan
+  assert {
+    condition     = snowflake_warehouse.transform.warehouse_size == "XSMALL"
+    error_message = "Experiment warehouses must be XSMALL"
+  }
+  assert {
+    condition     = snowflake_warehouse.transform.auto_suspend &lt;= 60
+    error_message = "auto_suspend must be 60s or less"
+  }
+}</pre></div>
+    <div class="snip"><div class="cap"><span>The same warehouse, imperative vs declarative</span><span class="chip hosted">real</span></div>
+<pre><span class="c">-- (a) IMPERATIVE: a sequence of commands. You own ordering,
+--     re-run safety, and every future change is a new script.</span>
+CREATE WAREHOUSE transform_wh WAREHOUSE_SIZE = XSMALL;   <span class="c">-- fails on re-run</span>
+ALTER WAREHOUSE transform_wh SET WAREHOUSE_SIZE = SMALL; <span class="c">-- v2 script</span>
+
+<span class="c">-- (b) DECLARATIVE (Terraform): edit the value, plan shows
+--     "~ warehouse_size: XSMALL -&gt; SMALL", apply converges.
+--     Watch plans for "-/+" = destroy and recreate.</span>
+
+<span class="c">-- (c) DECLARATIVE IN SQL: the statement is the end state.
+--     Re-runnable; Snowflake works out the ALTERs itself.</span>
+CREATE OR ALTER WAREHOUSE transform_wh
+  WAREHOUSE_SIZE = SMALL
+  AUTO_SUSPEND   = 60;
+
+<span class="c">-- Trap to test: CREATE OR ALTER TABLE with a column left out of
+-- the definition. Check what happens to that column's data.</span></pre></div>
+    <div class="snip"><div class="cap"><span>RBAC as code + drift drill</span><span class="chip hosted">real</span></div>
+<pre><span class="c"># auth comes from env / connections.toml, never from .tf files</span>
+provider "snowflake" {
+  role = "INFRA_ADMIN"
+}
+
+resource "snowflake_account_role" "transformer" {
+  name = "TRANSFORMER"
+}
+
+resource "snowflake_grant_privileges_to_account_role" "wh_usage" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["USAGE"]
+  on_account_object {
+    object_type = "WAREHOUSE"
+    object_name = "EXP_WH"
+  }
+}
+
+<span class="c"># drift drill:
+# Snowsight: GRANT OPERATE ON WAREHOUSE EXP_WH TO ROLE TRANSFORMER;
+# terraform plan -detailed-exitcode   -&gt; exit 2 = drift, open an issue
+# Check: does the provider see grants it doesn't manage? (often not)</span></pre></div>
+    <div class="snip"><div class="cap"><span>Snowflake native: Git repo + EXECUTE IMMEDIATE FROM</span><span class="chip hosted">real</span></div>
+<pre><span class="c">-- one-time (public repo, so no git secret)</span>
+CREATE API INTEGRATION git_api
+  API_PROVIDER = git_https_api
+  API_ALLOWED_PREFIXES = ('https://github.com/&lt;you&gt;')
+  ENABLED = TRUE;
+CREATE GIT REPOSITORY exp_repo
+  API_INTEGRATION = git_api
+  ORIGIN = 'https://github.com/&lt;you&gt;/exp-devops-cicd.git';
+
+<span class="c">-- every deploy, from CI: fetch then run the templated script</span>
+ALTER GIT REPOSITORY exp_repo FETCH;
+EXECUTE IMMEDIATE FROM
+  @exp_repo/branches/main/experiments/14-platform-deploy-frameworks/variants/snowflake-native/deploy.sql
+  USING (env =&gt; 'prod');     <span class="c">-- Jinja: {{ env }} inside deploy.sql</span></pre></div>
+    <div class="snip"><div class="cap"><span>Snowflake Native App: versions, patches, release directive</span><span class="chip hosted">real · check trial</span></div>
+<pre><span class="c"># manifest.yml</span>
+manifest_version: 1
+artifacts:
+  setup_script: setup.sql
+  readme: README.md
+
+<span class="c">-- setup.sql runs on EVERY install and upgrade: must be idempotent</span>
+CREATE APPLICATION ROLE IF NOT EXISTS app_user;
+CREATE OR ALTER VERSIONED SCHEMA core;
+CREATE OR REPLACE PROCEDURE core.refresh() ...;
+GRANT USAGE ON SCHEMA core TO APPLICATION ROLE app_user;
+
+<span class="c"># lifecycle</span>
+snow app run                        <span class="c"># dev mode: upload files, install/upgrade</span>
+snow app version create v1          <span class="c"># freeze v1 (patch 0); later patches add to it</span>
+<span class="c">-- release = point consumers at a version/patch; rollback = point back</span>
+ALTER APPLICATION PACKAGE exp_pkg
+  SET DEFAULT RELEASE DIRECTIVE VERSION = v1 PATCH = 0;</pre></div>
+    <div class="snip"><div class="cap"><span>databricks.yml · Databricks Asset Bundle</span><span class="chip hosted">Free Edition</span></div>
+<pre>bundle:
+  name: exp14_orders
+
+include:
+  - resources/*.yml
+
+targets:
+  dev:
+    mode: development   <span class="c"># prefixes names per user, pauses schedules</span>
+    default: true
+    workspace:
+      host: https://&lt;workspace&gt;.cloud.databricks.com
+  prod:
+    mode: production
+    workspace:
+      host: https://&lt;workspace&gt;.cloud.databricks.com
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+
+<span class="c"># resources/job.yml</span>
+resources:
+  jobs:
+    orders_daily:
+      name: orders_daily
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: UTC
+      tasks:
+        - task_key: transform
+          notebook_task:
+            notebook_path: ../src/transform.ipynb
+
+<span class="c"># databricks bundle validate -t dev
+# databricks bundle deploy   -t dev
+# databricks bundle run orders_daily -t dev
+# databricks bundle destroy  -t dev</span></pre></div>
+    <div class="snip"><div class="cap"><span>AWS CDK (Python): imperative code, declarative output</span><span class="chip local">cdk synth offline</span></div>
+<pre>from aws_cdk import App, Stack, Duration
+from aws_cdk import aws_lambda as lambda_, aws_s3 as s3
+from aws_cdk import aws_events as events, aws_events_targets as targets
+
+class OrdersStack(Stack):
+    def __init__(self, scope, id, *, env_name: str, **kw):
+        super().__init__(scope, id, **kw)
+        bucket = s3.Bucket(self, "Raw")
+        fn = lambda_.Function(self, "Transform",
+            runtime=lambda_.Runtime.PYTHON_3_12,
+            handler="transform.handler",
+            code=lambda_.Code.from_asset("src"),   <span class="c"># code ships with infra</span>
+            environment={"BUCKET": bucket.bucket_name, "ENV": env_name},
+            timeout=Duration.minutes(5))
+        bucket.grant_read_write(fn)                <span class="c"># IAM generated for you</span>
+        events.Rule(self, "Daily",
+            schedule=events.Schedule.cron(hour="6", minute="0"),
+            targets=[targets.LambdaFunction(fn)])
+
+app = App()
+for env_name in ("dev", "prod"):                   <span class="c"># a loop: the imperative part</span>
+    OrdersStack(app, f"orders-{env_name}", env_name=env_name)
+app.synth()
+
+<span class="c"># cdk synth  -&gt; cdk.out/*.template.json (the declarative part)
+# cdk diff orders-prod ; cdk deploy orders-dev
+# CI auth: aws-actions/configure-aws-credentials with role-to-assume (OIDC)</span></pre></div>
+  </div>
+  <div class="block"><h3>Imperative vs declarative across the stack <span class="eyebrow">fill docs/comparisons/imperative-vs-declarative.md</span></h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Layer</th><th>Imperative</th><th>Declarative</th><th>Note for data teams</th></tr></thead>
+    <tbody>
+      <tr><td>Pipeline definition</td><td>Jenkins Scripted (Groovy), shell in <code>run:</code></td><td>Jenkins Declarative, GHA / GitLab YAML</td><td>Declare the graph; keep step logic in scripts you can run locally</td></tr>
+      <tr><td>Infrastructure</td><td>SQL/CLI scripts (<code>snow sql</code>)</td><td>Terraform, OpenTofu, DCM, <code>CREATE OR ALTER</code>; Pulumi is a hybrid</td><td>Warehouses, roles, grants, integrations</td></tr>
+      <tr><td>Schema</td><td>schemachange, Flyway, Liquibase</td><td>Atlas, DCM, <code>CREATE OR ALTER TABLE</code></td><td>Tables hold data, so renames and backfills need explicit steps</td></tr>
+      <tr><td>Transformations</td><td>Stored procs, hand-written DDL + <code>MERGE</code></td><td>dbt, SQLMesh models</td><td>You write the <code>SELECT</code>, the tool writes the DDL</td></tr>
+      <tr><td>Orchestration</td><td>Airflow task graphs in Python</td><td>Dagster assets, task graphs via <code>CREATE OR ALTER TASK</code></td><td>Task-centric vs data-asset-centric</td></tr>
+      <tr><td>Runtime deploy</td><td><code>kubectl create</code>, push deploys from CI</td><td><code>kubectl apply</code>, Argo CD / Flux (GitOps pull), SPCS spec</td><td>Few GitOps controllers exist for warehouses</td></tr>
+    </tbody>
+  </table></div>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Imperative</th><th>Declarative</th></tr></thead>
+    <tbody>
+      <tr><td>You write</td><td>The steps to get there</td><td>What should exist</td></tr>
+      <tr><td>State lives in</td><td>A history table, or in people's heads</td><td>A state file, or the live system compared with code</td></tr>
+      <tr><td>Re-run safety</td><td>Only if you make every script idempotent</td><td>Idempotent by design</td></tr>
+      <tr><td>Drift</td><td>Invisible</td><td>Shown by every plan</td></tr>
+      <tr><td>Preview</td><td>Read the script</td><td>Plan or diff output</td></tr>
+      <tr><td>Renames, data moves, backfills</td><td>Explicit, fine control</td><td>Weak; may drop and recreate</td></tr>
+      <tr><td>New environment</td><td>Replay the full history</td><td>Apply the end state directly</td></tr>
+      <tr><td>Typical failure</td><td>Partial runs, scripts that only work once</td><td>Unexpected destructive diffs, imperative escape hatches</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><b>Rule of thumb.</b> Use declarative tools for anything you can drop and recreate without losing data: roles, warehouses, grants, views, tasks, alerts. Use imperative steps, or declarative plans that someone reviews line by line, for anything that holds data, and change it with expand/contract.</div>
+  </div>
+  <div class="block"><h3>Trade-offs</h3>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Terraform / OpenTofu</th><th>Pulumi</th><th>Snowflake CLI / DCM</th></tr></thead>
+    <tbody>
+      <tr><td>Language</td><td>HCL</td><td>Python, TS, Go…</td><td>SQL + YAML</td></tr>
+      <tr><td>State</td><td>State file, you manage the backend</td><td>Local backend or Pulumi Cloud</td><td>The account itself</td></tr>
+      <tr><td>License</td><td>Terraform BSL; OpenTofu MPL fork</td><td>Apache 2.0 engine</td><td>Snowflake</td></tr>
+      <tr><td>Pick when</td><td>Multi-cloud estate, platform team</td><td>Engineers want loops and tests in a real language</td><td>Snowflake-only team that wants SQL people to own infra</td></tr>
+    </tbody>
+  </table></div>
+</div>
+  <div class="block"><h3>Deploy tools compared (exp 14) <span class="eyebrow">fill docs/comparisons/platform-deploy-tools.md</span></h3>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Terraform</th><th>Snowflake CLI / Git / DCM</th><th>Snowflake Native Apps</th><th>Databricks Asset Bundles</th><th>AWS CDK / CloudFormation</th></tr></thead>
+    <tbody>
+      <tr><td>Definition</td><td>HCL, declarative</td><td>SQL + Jinja scripts (imperative); DCM projects declarative</td><td>Manifest + idempotent setup script</td><td>YAML, declarative</td><td>Python/TS code that generates declarative templates</td></tr>
+      <tr><td>Deploys</td><td>Platform: accounts, IAM, warehouses, grants</td><td>Snowflake objects and code</td><td>A versioned product to consumer accounts</td><td>Jobs, pipelines and their code together</td><td>AWS infra and code assets together</td></tr>
+      <tr><td>State</td><td>State file you host and lock</td><td>The account itself</td><td>Versions and patches in the app package</td><td>Deployment state kept in the workspace</td><td>Stacks managed by AWS</td></tr>
+      <tr><td>Preview</td><td><code>plan</code></td><td>None for scripts; DCM has a plan</td><td>Dev mode install</td><td><code>bundle validate</code></td><td><code>cdk diff</code>, change sets</td></tr>
+      <tr><td>Environments</td><td>Var files, workspaces, separate state</td><td>Jinja vars, separate databases</td><td>Dev mode vs released versions</td><td><code>targets</code>; per-user dev mode built in</td><td>Separate stacks or accounts</td></tr>
+      <tr><td>Rollback</td><td>Re-apply the previous commit</td><td>Roll forward</td><td>Point the release directive back</td><td>Redeploy the previous commit</td><td>Automatic on a failed stack update</td></tr>
+      <tr><td>Drift</td><td>Every <code>plan</code></td><td>None unless DCM</td><td>App owns its objects</td><td>Limited</td><td>CloudFormation drift detection</td></tr>
+      <tr><td>Lock-in</td><td>Low; one tool across clouds</td><td>Snowflake</td><td>Snowflake</td><td>Databricks</td><td>AWS</td></tr>
+      <tr><td>Free to try</td><td>Yes</td><td>Snowflake trial</td><td>Snowflake trial</td><td>Free Edition</td><td><code>cdk synth</code> offline; free plan to deploy</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><b>The pattern to take away.</b> Terraform for the platform, the native bundle tool for the workload. Each platform's own tool deploys code and its schedule as one versioned unit, which Terraform does awkwardly. Terraform gives you one plan, one state model and one review flow across Snowflake, Databricks and AWS, which no native tool does.</div>
+  </div>
+  <div class="deliver"><span class="eyebrow">Deliverable</span>ADR-004 "Who owns which Snowflake objects": a table of object type, owning tool, and whether it is managed imperatively or declaratively. ADR-005 "Deploy tool per layer": which tool deploys the platform and which deploys workloads, for Snowflake, Databricks and AWS.</div>
+  <div class="block"><h3>Read</h3><ul class="reads">
+    <li><a href="https://developer.hashicorp.com/terraform/language/tests/mocking">Terraform test mocking</a></li>
+    <li><a href="https://registry.terraform.io/providers/snowflakedb/snowflake/latest/docs">Snowflake Terraform provider</a> <span>· read the migration guide too</span></li>
+    <li><a href="https://docs.databricks.com/aws/en/dev-tools/bundles/">Databricks Asset Bundles</a> · <a href="https://docs.databricks.com/aws/en/getting-started/free-edition">Free Edition</a></li>
+    <li><a href="https://docs.snowflake.com/en/developer-guide/git/git-overview">Snowflake Git integration</a> · <a href="https://docs.snowflake.com/en/sql-reference/sql/execute-immediate-from">EXECUTE IMMEDIATE FROM</a></li>
+    <li><a href="https://docs.snowflake.com/en/developer-guide/native-apps/native-apps-about">Snowflake Native App Framework</a> <span>· versions, patches, release directives</span></li>
+    <li><a href="https://docs.snowflake.com/en/developer-guide/snowflake-cli/index">Snowflake CLI</a></li>
+    <li><a href="https://docs.aws.amazon.com/cdk/v2/guide/home.html">AWS CDK guide</a> · <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html">CloudFormation drift</a></li>
+    <li><a href="https://github.com/aws-actions/configure-aws-credentials">configure-aws-credentials</a> <span>· GHA OIDC to AWS</span> · <a href="https://docs.localstack.cloud">LocalStack</a></li>
+    <li><a href="https://opentofu.org">OpenTofu</a> · <a href="https://www.pulumi.com/docs/">Pulumi docs</a></li>
+    <li><a href="https://docs.snowflake.com/en/developer-guide/builders/devops">Snowflake DevOps overview</a></li>
+    <li><a href="https://docs.snowflake.com/en/sql-reference/sql/create-or-alter">Snowflake CREATE OR ALTER</a> <span>· which objects support it and how</span></li>
+    <li><a href="https://kubernetes.io/docs/concepts/overview/working-with-objects/object-management/">Kubernetes object management</a> <span>· the standard imperative vs declarative explainer</span></li>
+    <li><a href="https://opengitops.dev">OpenGitOps principles</a> <span>· declarative + pulled + continuously reconciled</span></li>
+  </ul></div>
+</section>
+
+<!-- ================= DAY 4 ================= -->
+<section id="d4" class="day">
+  <div class="dayhead">
+    <span class="eyebrow">Day 4 · experiments 06, 05, 07</span>
+    <div class="row"><h2>PR environments, CI and quality gates</h2><label class="donebox"><input type="checkbox" id="done-d4" data-day="d4"> Day done</label></div>
+    <div class="timebar" aria-hidden="true"><span style="width:25%"></span><span style="width:58%"></span><span style="width:17%"></span></div>
+    <div class="timekey"><span><i style="background:var(--accent)"></i>1.5 h frameworks</span><span><i style="background:var(--pass)"></i>3.5 h lab</span><span><i style="background:var(--paper)"></i>1 h write-up</span></div>
+  </div>
+  <p class="lede">Slim CI comes down to one idea: <b>prod's manifest is state</b>. Compare against it, build only what changed and its downstream models, and read everything else from prod. Quality gates then decide whether that build can be published. Write-Audit-Publish is the pattern that connects the two. All of it runs inside a per-PR clone of prod, so start the day by building that.</p>
+  <div class="lens"><span class="eyebrow">Imperative vs declarative</span><p>dbt models are declarative: you write the <code>SELECT</code>, and dbt writes the DDL and decides how to materialise it. Slim CI is a <i>plan</i>: it compares the desired state in the manifest with what prod has. SQLMesh extends this by classifying each change as breaking or non-breaking before it applies anything. Hand-written <code>MERGE</code> stored procedures are the imperative alternative.</p></div>
+  <div class="two">
+    <div class="block"><h3>Frameworks</h3>
+      <ul>
+        <li><b>Environment data strategy.</b> Clone of prod (realistic, exposes PII), sample (cheap, misses edge cases) or synthetic (safe, unrealistic). Masking policies and grants decide this more than cost does.</li>
+        <li><b>Ephemeral lifecycle.</b> Create on PR open, refresh on push, drop on close, plus a TTL reaper for environments whose close event was missed.</li>
+        <li><b>State-based selection.</b> <code>state:modified+</code> picks changed models and their downstream. <code>--defer</code> resolves unchanged <code>ref()</code>s to prod. You also need somewhere to keep prod's manifest.</li>
+        <li><b>Test taxonomy.</b> Unit (logic on fixed inputs), schema/contract (shape), data (assertions on real rows), reconciliation (prod vs PR diff). Each catches a different kind of bug.</li>
+        <li><b>Where gates sit.</b> Pre-merge on clone or sample data, pre-publish (WAP), post-load monitor. Severity <code>error</code> blocks; <code>warn</code> only makes noise.</li>
+        <li><b>Write-Audit-Publish.</b> Write to a staging location, audit it, publish only if the audit passes. This one pattern powers gates, blue/green and safe backfills.</li>
+        <li><b>dbt vs SQLMesh.</b> State diffing (dbt) vs change categorisation with virtual environments (SQLMesh).</li>
+      </ul>
+    </div>
+    <div class="block"><h3>Lab</h3>
+      <ol>
+        <li><span class="chip hosted">real</span> <b>Per-PR environment first.</b> <code>CREATE DATABASE PR_N CLONE ANALYTICS_PROD</code> on open, drop on close, plus a reaper. Check what the clone carries with it: grants on child objects, policies, pipes, stages. Slim CI in the next step builds into this clone.</li>
+        <li><span class="chip hosted">real</span> A dbt-snowflake project of about 8 models on a small seed dataset. The prod job builds into <code>ANALYTICS_PROD</code> and saves <code>manifest.json</code>. Optionally keep a dbt-duckdb target for a fast local loop that costs no credits.</li>
+        <li><span class="chip hosted">free hosted</span> The main workflow uploads the manifest as an artifact. The PR workflow downloads it with <code>actions/download-artifact@v4</code> (<code>run-id</code> + <code>github-token</code>) and runs slim CI. Compare model count and duration with a full build.</li>
+        <li><span class="chip hosted">real</span> Inject three failures: null keys, duplicate keys, a 40% row-count drop. Catch each with <b>dbt tests</b> and <b>Soda Core</b>, plus <b>GX Core</b> if time allows (all three connect to Snowflake). Score each tool on how clear its signal is and how much setup it needs.</li>
+        <li><span class="chip local">local</span> Add a dbt <b>unit test</b> and a model <b>contract</b>. Break each and compare which fails first.</li>
+        <li><span class="chip paper">paper</span> List what dbt Cloud CI adds on top: managed state, deferral, PR comments.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="snips">
+    <div class="snip"><div class="cap"><span>Per-PR environment lifecycle</span><span class="chip hosted">real</span></div>
+<pre>on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  schedule:
+    - cron: "0 3 * * *"          <span class="c"># reaper for missed close events</span>
+
+env:
+  ENV_DB: pr_${{ github.event.number }}
+
+jobs:
+  up:
+    if: github.event_name == 'pull_request' &amp;&amp; github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install snowflake-cli
+      - run: snow sql -q "CREATE DATABASE IF NOT EXISTS $ENV_DB CLONE ANALYTICS_PROD"
+  down:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install snowflake-cli
+      - run: snow sql -q "DROP DATABASE IF EXISTS $ENV_DB"
+  reap:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./reap.sh --older-than 72h --keep-open-prs   <span class="c"># SHOW DATABASES LIKE 'PR_%'</span>
+<span class="c"># connection: SNOWFLAKE_* env vars from environment secrets / OIDC</span></pre></div>
+    <div class="snip"><div class="cap"><span>Slim CI in two commands</span><span class="chip hosted">dbt-snowflake</span></div>
+<pre><span class="c"># on merge to main: the prod job persists its manifest as state</span>
+dbt build --target prod
+mkdir -p state/prod &amp;&amp; cp target/manifest.json state/prod/
+
+<span class="c"># on PR: changed + downstream only; unchanged refs read prod</span>
+dbt build --target ci \
+  --select state:modified+ \
+  --defer --state state/prod
+
+<span class="c"># profiles.yml: only env_var() references, so it's safe to commit
+# (un-ignore it in this experiment). CI schema = PR_&lt;n&gt;.</span>
+exp05:
+  target: ci
+  outputs:
+    prod: &amp;sf
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH') }}"
+      role: DEPLOYER
+      warehouse: EXP_WH
+      database: ANALYTICS_PROD
+      schema: ANALYTICS
+      threads: 4
+    ci:
+      &lt;&lt;: *sf
+      schema: "PR_{{ env_var('PR_NUMBER', 'LOCAL') }}"</pre></div>
+    <div class="snip"><div class="cap"><span>dbt unit test · logic on fixed inputs (dbt 1.8+)</span><span class="chip local">local</span></div>
+<pre>unit_tests:
+  - name: net_revenue_excludes_refunds
+    model: fct_orders
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: 1, amount: 100, status: completed}
+          - {order_id: 2, amount: 50,  status: refunded}
+    expect:
+      rows:
+        - {order_id: 1, net_revenue: 100}</pre></div>
+    <div class="snip"><div class="cap"><span>Soda Core checks · same assertions, different signal</span><span class="chip local">local</span></div>
+<pre>checks for fct_orders:
+  - row_count &gt; 0
+  - missing_count(order_id) = 0
+  - duplicate_count(order_id) = 0
+  - freshness(loaded_at) &lt; 1d</pre></div>
+    <div class="snip"><div class="cap"><span>Write-Audit-Publish skeleton</span><span class="chip hosted">real</span></div>
+<pre><span class="c">-- WRITE: build into an audit location</span>
+CREATE OR REPLACE TABLE audit.fct_orders AS SELECT ...;
+
+<span class="c">-- AUDIT: CI fails the job if any row returns</span>
+SELECT order_id FROM audit.fct_orders
+GROUP BY order_id HAVING COUNT(*) &gt; 1 OR order_id IS NULL;
+
+<span class="c">-- PUBLISH: only after audit passes. Atomic, reversible.</span>
+ALTER TABLE audit.fct_orders SWAP WITH analytics.fct_orders;</pre></div>
+  </div>
+  <div class="block"><h3>PR environment isolation levels</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Isolation level</th><th>How</th><th>Cost / effort</th><th>Catches</th></tr></thead>
+    <tbody>
+      <tr><td>Shared dev</td><td>One DEV database</td><td>Lowest</td><td>Little; PRs collide</td></tr>
+      <tr><td>Schema per PR</td><td><code>generate_schema_name</code> / schema suffix</td><td>Low</td><td>Model logic, not grants or db-level changes</td></tr>
+      <tr><td>Clone per PR</td><td>Zero-copy clone database</td><td>Low storage, needs a reaper</td><td>Realistic data, migrations, grants</td></tr>
+      <tr><td>Virtual / branched</td><td>SQLMesh virtual envs, lakeFS, Iceberg branches</td><td>New tool, new mental model</td><td>Same, with promotion by pointer swap</td></tr>
+    </tbody>
+  </table></div></div>
+  <div class="block"><h3>Quality tool trade-offs</h3>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>dbt tests + unit tests</th><th>Great Expectations (GX Core)</th><th>Soda Core</th></tr></thead>
+    <tbody>
+      <tr><td>Lives where</td><td>Inside the dbt DAG</td><td>Python, any dataframe or SQL source</td><td>YAML checks (SodaCL), any SQL source</td></tr>
+      <tr><td>Best at</td><td>Gates on models you build</td><td>Rich expectations, validation docs</td><td>Readable checks, fast to adopt</td></tr>
+      <tr><td>Weak at</td><td>Sources outside dbt, anomaly detection</td><td>Setup weight, API churn</td><td>History-based checks need the paid cloud</td></tr>
+      <tr><td>Use when</td><td>dbt is already the transform layer</td><td>Python-heavy ingestion, non-dbt stacks</td><td>Ops or analysts own the checks</td></tr>
+    </tbody>
+  </table></div></div>
+  <div class="deliver"><span class="eyebrow">Deliverable</span>ADR-006 "PR environment strategy". A comparison matrix (<code>docs/comparisons/data-quality.md</code>) scoring each tool on the three injected failures. ADR-007 "Where quality gates sit in our pipeline".</div>
+  <div class="block"><h3>Read</h3><ul class="reads">
+    <li><a href="https://docs.getdbt.com/reference/node-selection/defer">dbt defer</a> · <a href="https://docs.getdbt.com/reference/node-selection/methods#state">state method</a></li>
+    <li><a href="https://docs.getdbt.com/docs/build/unit-tests">dbt unit tests</a> · <a href="https://docs.getdbt.com/docs/collaborate/govern/model-contracts">model contracts</a></li>
+    <li><a href="https://github.com/duckdb/dbt-duckdb">dbt-duckdb</a></li>
+    <li><a href="https://docs.snowflake.com/en/sql-reference/sql/create-clone">Snowflake CREATE … CLONE</a> <span>· the "considerations" section</span></li>
+    <li><a href="https://sqlmesh.readthedocs.io">SQLMesh virtual environments</a> · <a href="https://lakefs.io">lakeFS</a></li>
+    <li><a href="https://docs.greatexpectations.io">Great Expectations docs</a> · <a href="https://github.com/sodadata/soda-core">Soda Core</a></li>
+    <li><a href="https://github.com/dbt-labs/dbt-audit-helper">dbt-audit-helper</a> <span>· free prod vs PR reconciliation</span></li>
+    <li><a href="https://sqlmesh.readthedocs.io">SQLMesh</a> <span>· plans and change categories</span></li>
+  </ul></div>
+</section>
+
+<!-- ================= DAY 5 ================= -->
+<section id="d5" class="day">
+  <div class="dayhead">
+    <span class="eyebrow">Day 5 · experiments 08, 09</span>
+    <div class="row"><h2>Promotion and atomic cutover</h2><label class="donebox"><input type="checkbox" id="done-d5" data-day="d5"> Day done</label></div>
+    <div class="timebar" aria-hidden="true"><span style="width:25%"></span><span style="width:58%"></span><span style="width:17%"></span></div>
+    <div class="timekey"><span><i style="background:var(--accent)"></i>1.5 h frameworks</span><span><i style="background:var(--pass)"></i>3.5 h lab</span><span><i style="background:var(--paper)"></i>1 h write-up</span></div>
+  </div>
+  <p class="lede">Promotion should move one pinned artifact through environments, with each environment adding config and approvals, not new code. Cutover should be a pointer swap, so rolling back means swapping again. Most data teams get the first wrong by mapping a branch to each environment, and the second by deploying in place.</p>
+  <div class="lens"><span class="eyebrow">Imperative vs declarative</span><p>GitHub Environments and protection rules are declarative. The deploy script and the <code>SWAP</code> are imperative steps. Deploys can also be push or pull. CI <i>pushes</i> changes, while GitOps tools (Argo CD, Flux) <i>pull</i> from Git and keep fixing anything that has drifted. Warehouses have no mature GitOps controller, so the scheduled drift <code>plan</code> from Day 3 is the closest equivalent.</p></div>
+  <div class="two">
+    <div class="block"><h3>Frameworks</h3>
+      <ul>
+        <li><b>Build once, deploy many.</b> The bundle is keyed by commit SHA. Environments differ only in variables and secrets (12-factor config).</li>
+        <li><b>Branching vs environments.</b> Trunk-based development plus environment gates is the default. Gitflow maps release cadence to branches. A branch per environment is an anti-pattern, because merges drift and you end up testing something other than what you ship.</li>
+        <li><b>GitHub Environments.</b> Required reviewers, wait timers, branch rules, scoped secrets and vars, deployment history (which feeds day 7's DORA metrics).</li>
+        <li><b>Data deploy strategies.</b> In-place (simple, risky), blue/green schema swap, view-pointer switch to versioned schemas, WAP per table. Rollback = swap back. Time Travel = recovery from disasters only.</li>
+        <li><b>Consumer stability.</b> BI tools and shares point at stable names, never at versioned ones.</li>
+      </ul>
+    </div>
+    <div class="block"><h3>Lab</h3>
+      <ol>
+        <li><span class="chip hosted">free hosted</span> Create environments <code>dev</code>, <code>uat</code>, <code>prod</code>, with a required reviewer (you) and a <code>main</code>-only rule on prod. Put a different <code>WAREHOUSE_DB</code> var in each.</li>
+        <li><span class="chip hosted">free hosted</span> One reusable <code>_deploy.yml</code> called three times with the same bundle. Prove prod received the exact bundle UAT tested (compare digests in the logs).</li>
+        <li><span class="chip hosted">real</span> Blue/green: build <code>ANALYTICS_GREEN</code>, audit it, then <code>SWAP WITH ANALYTICS</code>. Check that a consumer view in a <code>BI</code> schema now reads the new data, and that grants on the swapped schema behave as you expect.</li>
+        <li><span class="chip hosted">real</span> View-pointer variant: <code>ANALYTICS.FCT_ORDERS</code> is a view over <code>V_20261205.FCT_ORDERS</code>. Rollback = repoint the view.</li>
+        <li><span class="chip hosted">real</span> Disaster drill: deploy a bad table in place, then recover it with Time Travel (<code>CREATE … CLONE … AT(OFFSET =&gt; -600)</code>, <code>UNDROP</code>). Compare recovery time with swapping back.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="snips">
+    <div class="snip"><div class="cap"><span>.github/workflows/_deploy.yml · reusable</span><span class="chip hosted">GHA</span></div>
+<pre>on:
+  workflow_call:
+    inputs:
+      environment: {required: true, type: string}
+      bundle:      {required: true, type: string}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}   <span class="c"># gates + scoped vars</span>
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.bundle }}
+      - run: sha256sum bundle.tgz            <span class="c"># same digest in every env</span>
+      - run: ./deploy.sh "${{ vars.WAREHOUSE_DB }}"</pre></div>
+    <div class="snip"><div class="cap"><span>.github/workflows/exp08-release.yml</span><span class="chip hosted">GHA</span></div>
+<pre>on:
+  push:
+    branches: [main]
+jobs:
+  build:                       <span class="c"># the only place code is compiled</span>
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh &gt; /dev/null &amp;&amp; tar czf bundle.tgz dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ github.sha }}
+          path: bundle.tgz
+  dev:
+    needs: build
+    uses: ./.github/workflows/_deploy.yml
+    with: {environment: dev, bundle: "bundle-${{ github.sha }}"}
+    secrets: inherit
+  uat:
+    needs: dev
+    uses: ./.github/workflows/_deploy.yml
+    with: {environment: uat, bundle: "bundle-${{ github.sha }}"}
+    secrets: inherit
+  prod:                        <span class="c"># pauses for your approval</span>
+    needs: uat
+    uses: ./.github/workflows/_deploy.yml
+    with: {environment: prod, bundle: "bundle-${{ github.sha }}"}
+    secrets: inherit</pre></div>
+    <div class="snip"><div class="cap"><span>Blue/green cutover + Time Travel recovery</span><span class="chip hosted">real</span></div>
+<pre><span class="c">-- build next release beside prod</span>
+CREATE OR REPLACE SCHEMA analytics_green CLONE analytics;
+<span class="c">-- ...dbt build --target green, run audits...</span>
+
+<span class="c">-- cut over atomically; rollback = run the same statement again</span>
+ALTER SCHEMA analytics_green SWAP WITH analytics;
+
+<span class="c">-- disaster path (not a release mechanism):
+-- restore a table as it was 10 minutes ago</span>
+CREATE OR REPLACE TABLE analytics.fct_orders_restored
+  CLONE analytics.fct_orders AT(OFFSET =&gt; -600);
+
+<span class="c">-- Views bind by name in Snowflake, so BI views follow the swap.
+-- (In Postgres they bind by OID and would follow the old schema.)</span></pre></div>
+  </div>
+  <div class="block"><h3>Deploy strategy trade-offs</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Strategy</th><th>Cutover</th><th>Rollback</th><th>Cost</th><th>Watch out for</th></tr></thead>
+    <tbody>
+      <tr><td>In-place</td><td>Gradual, consumers see partial state</td><td>Restore / Time Travel</td><td>Lowest</td><td>Half-deployed windows</td></tr>
+      <tr><td>Schema swap</td><td>Atomic</td><td>Swap again (seconds)</td><td>2× storage during build</td><td>Grants and objects that don't move with the schema</td></tr>
+      <tr><td>View pointer</td><td>Atomic per view</td><td>Repoint</td><td>Versioned copies</td><td>Cleaning up old versions</td></tr>
+      <tr><td>WAP per table</td><td>Atomic per table</td><td>Swap back</td><td>Low</td><td>Cross-table consistency</td></tr>
+    </tbody>
+  </table></div></div>
+  <div class="deliver"><span class="eyebrow">Deliverable</span>ADR-008 "Branching and promotion model" (trunk + environments). ADR-009 "Release cutover strategy", with a rollback runbook of no more than five steps.</div>
+  <div class="block"><h3>Read</h3><ul class="reads">
+    <li><a href="https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment">Using environments for deployment</a></li>
+    <li><a href="https://trunkbaseddevelopment.com">trunkbaseddevelopment.com</a></li>
+    <li><a href="https://martinfowler.com/bliki/BlueGreenDeployment.html">Blue Green Deployment</a> <span>· Fowler</span></li>
+    <li><a href="https://12factor.net/config">12-factor: config</a></li>
+    <li><a href="https://docs.snowflake.com/en/sql-reference/sql/alter-schema">ALTER SCHEMA … SWAP WITH</a> · <a href="https://docs.snowflake.com/en/user-guide/data-time-travel">Time Travel</a></li>
+    <li><a href="https://docs.snowflake.com/en/sql-reference/constructs/at-before">AT | BEFORE clause</a> <span>· Time Travel queries</span></li>
+  </ul></div>
+</section>
+
+<!-- ================= DAY 6 ================= -->
+<section id="d6" class="day">
+  <div class="dayhead">
+    <span class="eyebrow">Day 6 · experiments 10, 11, 12</span>
+    <div class="row"><h2>Package, schedule, secure</h2><label class="donebox"><input type="checkbox" id="done-d6" data-day="d6"> Day done</label></div>
+    <div class="timebar" aria-hidden="true"><span style="width:25%"></span><span style="width:58%"></span><span style="width:17%"></span></div>
+    <div class="timekey"><span><i style="background:var(--accent)"></i>1.5 h frameworks</span><span><i style="background:var(--pass)"></i>3.5 h lab, about 70 min per experiment</span><span><i style="background:var(--paper)"></i>1 h write-up</span></div>
+  </div>
+  <p class="lede">Today covers three topics, but they share one theme: <b>supply chain</b>. You learn what you ship (an image), what runs it (an orchestrator) and what can get into it (dependencies, actions, secrets). Keep each lab short and spend the time on trade-offs.</p>
+  <div class="lens"><span class="eyebrow">Imperative vs declarative</span><p>A Dockerfile is an imperative list of steps that produces an immutable artifact. An SPCS or Kubernetes spec declares what should run, and the platform makes it so. In orchestration, Airflow defines tasks and their order in imperative code. Dagster assets declare what data should exist, and Snowflake task graphs can be declared with <code>CREATE OR ALTER TASK</code>.</p></div>
+  <div class="two">
+    <div class="block"><h3>Frameworks</h3>
+      <ul>
+        <li><b>The image is the unit of deployment.</b> Lock files, pinned base image digests, multi-stage builds, non-root user. Tag with the SHA (immutable) and never deploy <code>latest</code> to prod.</li>
+        <li><b>Provenance.</b> SBOMs and build attestations (SLSA levels) answer "what is actually in prod?"</li>
+        <li><b>Deploy the code vs deploy the schedule.</b> Airflow syncs DAG files or bakes an image. Dagster deploys code locations. Snowflake Tasks are just objects, so you deploy them through migrations.</li>
+        <li><b>Orchestrator CI.</b> Import and integrity tests, policy tests (owner, retries, tags), and asset materialisation tests on fixtures.</li>
+        <li><b>CI threat model.</b> Secrets in logs, <code>pull_request_target</code> plus checking out untrusted code, third-party actions pinned by tag, an over-scoped <code>GITHUB_TOKEN</code>. Decide which scanners <i>gate</i> and which only <i>report</i>.</li>
+      </ul>
+    </div>
+    <div class="block"><h3>Lab</h3>
+      <ol>
+        <li><span class="chip hosted">free hosted</span> Build a multi-stage image, push it to GHCR (free for public), scan it with Trivy and fail on CRITICAL. Run the same image with <code>docker run</code> locally and as a <code>container:</code> job.</li>
+        <li><span class="chip paper">paper</span> Write the SPCS service spec for the same image. Note what changes: registry, compute pool, secrets. If your trial does allow SPCS, run it, but keep the compute pool tiny and suspend it straight away.</li>
+        <li><span class="chip local">local</span> Airflow: pytest <code>DagBag</code> integrity and policy tests in CI. Dagster: <code>materialize()</code> assets in a test.</li>
+        <li><span class="chip hosted">real</span> Snowflake Tasks: a task graph defined with <code>CREATE OR ALTER TASK</code> in a repeatable schemachange script, so your scheduling ships through the same pipeline as your schema.</li>
+        <li><span class="chip hosted">free hosted</span> Security: plant a fake AWS key (gitleaks catches it), run Checkov on the day 3 Terraform, enable Dependabot for <code>github-actions</code> and <code>pip</code>, and pin every action by SHA.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="snips">
+    <div class="snip"><div class="cap"><span>Dockerfile · multi-stage, locked, non-root</span><span class="chip local">local</span></div>
+<pre>FROM python:3.12-slim AS build
+WORKDIR /app
+COPY requirements.lock .
+RUN pip wheel --no-cache-dir -r requirements.lock -w /wheels
+
+FROM python:3.12-slim
+COPY --from=build /wheels /wheels
+RUN pip install --no-cache-dir /wheels/* &amp;&amp; rm -rf /wheels
+COPY src/ /app/src
+WORKDIR /app
+USER 1000
+ENTRYPOINT ["python", "-m", "src.pipeline"]</pre></div>
+    <div class="snip"><div class="cap"><span>Build, push, gate on scan</span><span class="chip hosted">GHA + GHCR</span></div>
+<pre>permissions:
+  contents: read
+  packages: write
+steps:
+  - uses: actions/checkout@v4
+  - uses: docker/login-action@v3
+    with:
+      registry: ghcr.io
+      username: ${{ github.actor }}
+      password: ${{ secrets.GITHUB_TOKEN }}
+  - uses: docker/build-push-action@v6
+    with:
+      context: experiments/10-containerize-pipeline-docker
+      push: true
+      <span class="c"># GHCR names must be lowercase</span>
+      tags: ghcr.io/&lt;you&gt;/exp-pipeline:${{ github.sha }}
+  - uses: aquasecurity/trivy-action@&lt;pinned-sha&gt;
+    with:
+      image-ref: ghcr.io/&lt;you&gt;/exp-pipeline:${{ github.sha }}
+      severity: CRITICAL,HIGH
+      exit-code: "1"           <span class="c"># gate, don't just report</span></pre></div>
+    <div class="snip"><div class="cap"><span>tests/test_dags.py · Airflow integrity + policy</span><span class="chip local">local</span></div>
+<pre>from airflow.models import DagBag
+
+bag = DagBag(dag_folder="dags", include_examples=False)
+
+def test_no_import_errors():
+    assert bag.import_errors == {}
+
+def test_every_dag_has_owner_and_retries():
+    for dag_id, dag in bag.dags.items():
+        assert dag.owner != "airflow", f"{dag_id}: set a real owner"
+        assert dag.default_args.get("retries", 0) &gt;= 1, dag_id
+
+<span class="c"># Dagster equivalent: materialize([raw_orders, fct_orders]).success</span></pre></div>
+    <div class="snip"><div class="cap"><span>Hardened workflow defaults</span><span class="chip hosted">GHA</span></div>
+<pre>permissions: {}                  <span class="c"># deny all; grant per job</span>
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      <span class="c"># pin by full SHA; a tag can be moved by whoever owns it</span>
+      - uses: actions/checkout@&lt;40-char-sha&gt;  <span class="c"># v4.x.y</span>
+        with:
+          persist-credentials: false
+      - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo
+      - run: pip install checkov &amp;&amp; checkov -d experiments/04-iac-terraform-snowflake
+
+<span class="c"># .github/dependabot.yml</span>
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: {interval: weekly}   <span class="c"># bumps the pinned SHAs too</span></pre></div>
+  </div>
+  <div class="block"><h3>Trade-offs</h3>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Airflow</th><th>Dagster</th><th>Snowflake Tasks</th></tr></thead>
+    <tbody>
+      <tr><td>Unit of deploy</td><td>DAG files or baked image</td><td>Code location (image)</td><td>SQL objects via migrations</td></tr>
+      <tr><td>CI story</td><td>DagBag tests, linting, DAG parsing cost</td><td>Asset tests, definitions load; branch deploys are paid</td><td>Same as schema migrations</td></tr>
+      <tr><td>Pick when</td><td>Many external systems, big operator ecosystem</td><td>Asset-centric teams, strong local dev</td><td>Pure-Snowflake ELT, no extra infra</td></tr>
+    </tbody>
+  </table></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Scanner</th><th>Finds</th><th>Gate or report</th><th>Noise</th></tr></thead>
+    <tbody>
+      <tr><td>Gitleaks</td><td>Committed secrets</td><td>Gate (pre-commit + CI)</td><td>Low; allowlist test fixtures</td></tr>
+      <tr><td>Checkov</td><td>IaC misconfig</td><td>Gate on high only</td><td>High; needs a curated skip list</td></tr>
+      <tr><td>Trivy</td><td>Image + dependency CVEs</td><td>Gate on CRITICAL with a fix available</td><td>Medium; base image drives most of it</td></tr>
+      <tr><td>Dependabot</td><td>Outdated dependencies and actions</td><td>Report (opens PRs)</td><td>PR volume; group the updates</td></tr>
+    </tbody>
+  </table></div></div>
+  <div class="deliver"><span class="eyebrow">Deliverable</span>ADR-010 "Orchestrator for a Snowflake-centric team". A one-page CI threat model listing each threat, its control and the experiment that proves the control works.</div>
+  <div class="block"><h3>Read</h3><ul class="reads">
+    <li><a href="https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions">Security hardening for GitHub Actions</a></li>
+    <li><a href="https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/">Preventing pwn requests</a> <span>· pull_request_target</span></li>
+    <li><a href="https://slsa.dev">SLSA</a> <span>· supply-chain levels</span></li>
+    <li><a href="https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html">Airflow best practices</a> <span>· testing a DAG</span></li>
+    <li><a href="https://docs.dagster.io">Dagster docs</a> <span>· testing assets</span></li>
+    <li><a href="https://docs.snowflake.com/en/user-guide/tasks-intro">Snowflake tasks</a> · <a href="https://docs.snowflake.com/en/developer-guide/snowpark-container-services/overview">SPCS overview</a></li>
+    <li><a href="https://trivy.dev">Trivy</a> · <a href="https://www.checkov.io">Checkov</a> · <a href="https://github.com/gitleaks/gitleaks">Gitleaks</a></li>
+  </ul></div>
+</section>
+
+<!-- ================= DAY 7 ================= -->
+<section id="d7" class="day">
+  <div class="dayhead">
+    <span class="eyebrow">Day 7 · experiment 13 + capstone</span>
+    <div class="row"><h2>Measure it, then wire it end to end</h2><label class="donebox"><input type="checkbox" id="done-d7" data-day="d7"> Day done</label></div>
+    <div class="timebar" aria-hidden="true"><span style="width:20%"></span><span style="width:55%"></span><span style="width:25%"></span></div>
+    <div class="timekey"><span><i style="background:var(--accent)"></i>1 h frameworks</span><span><i style="background:var(--pass)"></i>3.5 h capstone</span><span><i style="background:var(--paper)"></i>1.5 h write-up</span></div>
+  </div>
+  <p class="lede">If you don't measure delivery, you can't tell whether all this pipeline work helped. In the morning, compute DORA metrics from the deployment history GitHub already recorded on day 5. For the rest of the day, connect the week's pieces into one path and write the verdicts.</p>
+  <div class="lens"><span class="eyebrow">Imperative vs declarative</span><p>Checks can be declared or scripted. Snowflake <code>ALERT</code>s and SodaCL declare a condition. A Python check script carries out steps. Drift is also something to measure: count how often the scheduled <code>plan</code> finds unmanaged changes, and track it as a platform health metric.</p></div>
+  <div class="two">
+    <div class="block"><h3>Frameworks</h3>
+      <ul>
+        <li><b>DORA for data.</b> Deployment frequency, lead time for changes, change failure rate, time to restore. Add data-specific measures: freshness SLA breaches, failed quality gates per deploy, PR CI duration.</li>
+        <li><b>Where the numbers come from.</b> GitHub deployments and workflow runs give you most of DORA for free. Incidents need a label convention.</li>
+        <li><b>Alert on symptoms, not causes.</b> Alert on stale or wrong data that a consumer would notice, rather than on each task failure.</li>
+        <li><b>Scheduled checks are best-effort.</b> GHA cron jobs get delayed and are disabled after 60 days without repo activity. Snowflake Alerts live next to the data.</li>
+      </ul>
+    </div>
+    <div class="block"><h3>Lab + capstone</h3>
+      <ol>
+        <li><span class="chip hosted">free hosted</span> Use <code>gh api</code> to pull deployments and runs for <code>prod</code>. Compute all four DORA keys for the week into <code>docs/dora-week1.md</code>.</li>
+        <li><span class="chip hosted">free hosted</span> Freshness check on a cron schedule. On breach, open a GitHub issue labelled <code>incident</code>; closing it gives you time to restore.</li>
+        <li><span class="chip hosted">real</span> The same check written as a Snowflake <code>ALERT</code>, deployed through migrations. Compare the GHA cron check and the alert on latency, cost and who owns each.</li>
+        <li><b>Capstone:</b> one PR goes through the whole path: pre-commit, CI lint and test, PR environment, slim dbt build with gates, merge, build the bundle once, dev, uat, prod with your approval, blue/green swap, a deployment recorded for DORA. Break it on purpose once and time the recovery.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="snips">
+    <div class="snip"><div class="cap"><span>DORA from data GitHub already has</span><span class="chip hosted">gh CLI</span></div>
+<pre><span class="c"># deployment frequency + lead time inputs</span>
+gh api "repos/{owner}/{repo}/deployments?environment=prod&amp;per_page=100" \
+  --jq '.[] | [.sha[0:7], .created_at] | @tsv' &gt; prod_deploys.tsv
+
+<span class="c"># change failure rate: share of release runs that failed</span>
+gh run list --workflow exp08-release.yml --limit 100 \
+  --json conclusion \
+  --jq 'group_by(.conclusion) | map({(.[0].conclusion): length}) | add'
+
+<span class="c"># time to restore: incident issues, opened -&gt; closed</span>
+gh issue list --label incident --state closed \
+  --json createdAt,closedAt</pre></div>
+    <div class="snip"><div class="cap"><span>Freshness alert as a GitHub issue</span><span class="chip hosted">GHA</span></div>
+<pre>on:
+  schedule:
+    - cron: "*/30 * * * *"      <span class="c"># best-effort timing</span>
+permissions:
+  contents: read
+  issues: write
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python experiments/13-observability-dora-alerts/src/check_freshness.py \
+          || gh issue create --label incident \
+               --title "fct_orders stale $(date -u +%FT%H:%MZ)" \
+               --body "Freshness SLA (2h) breached. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"</pre></div>
+  </div>
+  <div class="deliver"><span class="eyebrow">Deliverable</span>Update the root README table: status per experiment plus a one-line verdict. A capstone diagram in <code>docs/</code>. A list of open questions for week 2. Good candidates are SQLMesh, Iceberg branching and data contracts.</div>
+  <div class="block"><h3>Read</h3><ul class="reads">
+    <li><a href="https://dora.dev">dora.dev</a> <span>· metrics definitions and research</span></li>
+    <li><a href="https://sre.google/sre-book/monitoring-distributed-systems/">Monitoring Distributed Systems</a> <span>· SRE book, symptoms vs causes</span></li>
+    <li><a href="https://docs.snowflake.com/en/user-guide/alerts">Snowflake alerts</a></li>
+    <li><a href="https://cli.github.com/manual/gh_api">gh api manual</a></li>
+    <li><a href="https://github.com/elementary-data/elementary">Elementary OSS</a> <span>· dbt-native observability</span></li>
+  </ul></div>
+</section>
+
+<section id="library" class="stack-lg">
+  <div class="stack"><span class="eyebrow">Library</span><h2>Read beyond the week</h2>
+  <p class="muted">Longer sources that underpin the mental models. Read one a week after the course.</p></div>
+  <ul class="reads">
+    <li><b>Accelerate</b> <span>· Forsgren, Humble, Kim. The research behind DORA.</span></li>
+    <li><b>Continuous Delivery</b> <span>· Humble &amp; Farley. Build once, the deployment pipeline.</span></li>
+    <li><b>Fundamentals of Data Engineering</b> <span>· Reis &amp; Housley. The "undercurrents" chapters on DataOps.</span></li>
+    <li><b>Refactoring Databases</b> <span>· Ambler &amp; Sadalage. Expand/contract in depth.</span></li>
+    <li><a href="https://martinfowler.com/articles/evodb.html">Evolutionary Database Design</a> <span>· the short version of the above</span></li>
+    <li><a href="https://docs.snowflake.com/en/developer-guide/builders/devops">Snowflake DevOps guide</a> <span>· Snowflake's own CI/CD framing</span></li>
+    <li><a href="https://docs.getdbt.com/best-practices">dbt best practices</a> <span>· environments and CI chapters</span></li>
+    <li><a href="https://sre.google/sre-book/table-of-contents/">Google SRE book</a> <span>· free online</span></li>
+  </ul>
+</section>
+
+<footer>Source: <code>docs/course-outline.html</code> in exp-devops-cicd. Tool versions and preview features change. Check each <span class="chip paper">paper</span> snippet against current docs before relying on it.</footer>
+</main>
+</div>
+
+<script>
+(function () {
+  const KEY = "exp-devops-cicd:done";
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { done = {}; }
+  function paint() {
+    document.querySelectorAll("[data-day]").forEach(el => {
+      const on = !!done[el.dataset.day];
+      if (el.tagName === "INPUT") el.checked = on;
+      else el.classList.toggle("done", on);
+    });
+  }
+  document.querySelectorAll("input[data-day]").forEach(box => {
+    box.addEventListener("change", () => {
+      done[box.dataset.day] = box.checked;
+      try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {}
+      paint();
+    });
+  });
+  paint();
+})();
+</script>
