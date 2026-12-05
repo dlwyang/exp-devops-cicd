@@ -1,6 +1,6 @@
 [sqlfluff]
 dialect = snowflake
-templater = raw
+templater = jinja
 max_line_length = 100
 
 [sqlfluff:rules:capitalisation.keywords]
@@ -8,3 +8,9 @@ capitalisation_policy = upper
 
 [sqlfluff:rules:capitalisation.functions]
 extended_capitalisation_policy = upper
+
+# Values for Jinja variables used in templated SQL (exp 14 deploy.sql).
+# dbt's ref/source/config are provided by sqlfluff's built-in dbt stubs.
+[sqlfluff:templater:jinja:context]
+env = dev
+release_sha = 0000000

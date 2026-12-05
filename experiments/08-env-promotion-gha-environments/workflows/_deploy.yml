@@ -1,0 +1,49 @@
+# Reusable deploy job. Copy to .github/workflows/ with exp08-release.yml (RUNSHEET.md step 3).
+name: _deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      bundle:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}       # approvals, branch rules, scoped secrets and vars
+    concurrency:
+      group: exp08-${{ inputs.environment }}     # one deploy per environment at a time
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7                # only for the shared setup-snowflake action
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.bundle }}
+          path: bundle
+      - name: Same digest in every environment
+        run: sha256sum bundle/bundle.tgz && tar xzf bundle/bundle.tgz -C bundle
+      - uses: ./.github/actions/setup-snowflake
+        with:
+          account: ${{ vars.SNOWFLAKE_ACCOUNT }}
+          user: GHA_DEPLOYER
+          private-key: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - run: pipx install schemachange
+      - name: Deploy to ${{ vars.WAREHOUSE_DB }}
+        env:
+          DB: ${{ vars.WAREHOUSE_DB }}
+        run: |
+          snow sql -c ci -q "CREATE DATABASE IF NOT EXISTS $DB"
+          schemachange deploy \
+            --root-folder bundle/migrations \
+            --connection-name ci \
+            --snowflake-database "$DB" \
+            --change-history-table "$DB.SCHEMACHANGE.CHANGE_HISTORY" \
+            --create-change-history-table \
+            --vars "{\"release_sha\": \"$(cat bundle/RELEASE_SHA)\"}"

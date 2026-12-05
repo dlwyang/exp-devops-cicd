@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: raw
+    # CI reads the PR clone's raw data (so injected failures show up there);
+    # every other target reads production raw data.
+    database: "{{ target.database if target.name == 'ci' else 'ANALYTICS_PROD' }}"
+    schema: RAW
+    tables:
+      - name: orders
+        config:
+          loaded_at_field: loaded_at
+        columns:
+          - name: order_id
+            data_tests: [unique, not_null]
+      - name: customers
+        columns:
+          - name: customer_id
+            data_tests: [unique, not_null]

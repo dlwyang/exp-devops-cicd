@@ -1,0 +1,8 @@
+# schemachange 4.x config. Check key names with: schemachange deploy --help
+config-version: 1
+root-folder: migrations
+connection-name: exp                      # from ~/.snowflake/connections.toml
+snowflake-database: EXP_03
+snowflake-schema: CORE
+change-history-table: EXP_03.SCHEMACHANGE.CHANGE_HISTORY
+create-change-history-table: true

@@ -1,0 +1,21 @@
+# Only env_var() references, so this file is safe to commit.
+# Locally: source .env.snowflake. In CI: set by .github/actions/setup-snowflake.
+exp05:
+  target: dev
+  outputs:
+    prod: &snowflake
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH') }}"
+      role: DEPLOYER
+      warehouse: EXP_WH
+      database: ANALYTICS_PROD
+      schema: ANALYTICS
+      threads: 4
+    dev:
+      <<: *snowflake
+      database: EXP_05_DEV
+    ci:                          # the per-PR clone from exp 06
+      <<: *snowflake
+      database: "PR_{{ env_var('PR_NUMBER', '0') }}"

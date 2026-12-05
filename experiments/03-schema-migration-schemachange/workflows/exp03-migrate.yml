@@ -1,0 +1,39 @@
+# Copy to .github/workflows/ when you reach step 8 of RUNSHEET.md.
+name: exp03-migrate
+
+on:
+  pull_request:
+    paths: ["experiments/03-schema-migration-schemachange/variants/schemachange/**"]
+  push:
+    branches: [main]
+    paths: ["experiments/03-schema-migration-schemachange/variants/schemachange/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exp03-migrate          # never run two migrations at once
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    environment: dev
+    defaults:
+      run:
+        working-directory: experiments/03-schema-migration-schemachange/variants/schemachange
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-snowflake
+        with:
+          account: ${{ vars.SNOWFLAKE_ACCOUNT }}
+          user: GHA_DEPLOYER
+          private-key: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - run: pipx install schemachange
+      - name: Dry run on PRs, deploy on main
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            schemachange deploy --config-folder . --connection-name ci --dry-run
+          else
+            schemachange deploy --config-folder . --connection-name ci
+          fi

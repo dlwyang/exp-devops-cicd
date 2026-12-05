@@ -65,6 +65,8 @@ Tools change every couple of years, but these ideas don't. When you compare tool
 
 ## Day 0: Snowflake trial setup
 
+Run sheet: [Day 0 setup](../shared/snowflake/RUNSHEET.md)
+
 *30 minutes.* Before Day 1, create the trial (Enterprise edition, any cloud) and run the bootstrap below as ACCOUNTADMIN. Everything after that uses the roles it creates, never ACCOUNTADMIN.
 
 `shared/snowflake/bootstrap/00_account.sql` `[real]`
@@ -276,6 +278,8 @@ These two topics decide whether a data CI system is safe to automate at all: how
 
 ### Lab
 
+Step-by-step run sheets with expected outcomes: [exp 02](../experiments/02-auth-oidc-snowflake/RUNSHEET.md) · [exp 03](../experiments/03-schema-migration-schemachange/RUNSHEET.md)
+
 1. `[real]` Start with key-pair: create `gha_deployer` with an RSA public key and store the private key as a `prod` environment secret. Connect from a workflow.
 2. `[real]` Replace it with OIDC. First verify the GitHub token yourself (snippet below) so you know exactly what Snowflake checks. Then create the `WORKLOAD_IDENTITY` user and connect with no stored secret. Run from a different environment and watch the login fail.
 3. `[real]` Run **schemachange** against Snowflake: three changes (create, add column, rename via expand/contract), applied from CI.
@@ -378,7 +382,7 @@ atlas schema apply \
 | Model | Imperative, V/R/A scripts + Jinja | Imperative, V/R scripts | Imperative changesets (SQL/YAML/XML) | Desired state + computed diff |
 | Scope | Snowflake only, Python | Many databases, JVM/CLI | Many databases, JVM/CLI | Atlas: many; DCM: Snowflake |
 | Strength | Simple, Snowflake-native, Snowflake Labs project | Mature conventions, wide adoption | Preconditions, contexts, rollback blocks | Reviewable end state, drift visible |
-| Risk | No dry-run plan; history table is the only state | Many useful features are paid editions | Verbose; license terms have shifted | Renames and data moves need hints |
+| Risk | Dry run lists scripts, not the resulting state; history table is the only state | Many useful features are paid editions | Verbose; license terms have shifted | Renames and data moves need hints |
 
 **Deliverable:** ADR-002 "CI auth to Snowflake" (OIDC with environment-scoped subject, key-pair fallback). ADR-003 "Schema change approach": state when you'd pick declarative.
 
@@ -413,6 +417,8 @@ The main question today is who owns which objects, and which tool deploys them. 
 - **State and blast radius.** Split state by lifecycle (account, then per-domain). Lock the state. Run drift detection on a schedule with `plan -detailed-exitcode`.
 
 ### Lab
+
+Step-by-step run sheets with expected outcomes: [exp 04](../experiments/04-iac-terraform-snowflake/RUNSHEET.md) · [exp 14](../experiments/14-platform-deploy-frameworks/RUNSHEET.md)
 
 1. `[real]` Terraform or OpenTofu with the Snowflake provider, running as `infra_admin`: roles, warehouse, grants. Plan on PR and post it as a comment; apply on merge. Keep state in a local file for the week and note why a team needs a remote, locked backend.
 2. `[real]` Drift drill: run a `GRANT` by hand in Snowsight, then catch it with a scheduled `plan -detailed-exitcode` (exit code 2).
@@ -711,6 +717,8 @@ Slim CI comes down to one idea: **prod's manifest is state**. Compare against it
 
 ### Lab
 
+Step-by-step run sheets with expected outcomes: [exp 06](../experiments/06-ephemeral-env-zero-copy-clone/RUNSHEET.md) · [exp 05](../experiments/05-dbt-slim-ci-snowflake/RUNSHEET.md) · [exp 07](../experiments/07-data-quality-gates/RUNSHEET.md)
+
 1. `[real]` **Per-PR environment first.** `CREATE DATABASE PR_N CLONE ANALYTICS_PROD` on open, drop on close, plus a reaper. Check what the clone carries with it: grants on child objects, policies, pipes, stages. Slim CI in the next step builds into this clone.
 2. `[real]` A dbt-snowflake project of about 8 models on a small seed dataset. The prod job builds into `ANALYTICS_PROD` and saves `manifest.json`. Optionally keep a dbt-duckdb target for a fast local loop that costs no credits.
 3. `[real]` The main workflow uploads the manifest as an artifact. The PR workflow downloads it with `actions/download-artifact@v8` (`run-id` + `github-token`) and runs slim CI. Compare model count and duration with a full build.
@@ -803,14 +811,26 @@ unit_tests:
         - {order_id: 1, net_revenue: 100}
 ```
 
-Soda Core checks: same assertions, different signal
+Soda v4 data contract: same assertions, different signal (validated offline with `soda contract test`)
 
 ```yaml
-checks for fct_orders:
-  - row_count > 0
-  - missing_count(order_id) = 0
-  - duplicate_count(order_id) = 0
-  - freshness(loaded_at) < 1d
+dataset: exp07/${DATABASE}/RAW/ORDERS     # Soda v4 data contract
+
+columns:
+  - name: ORDER_ID
+    checks:
+      - missing:
+      - duplicate:
+
+checks:
+  - row_count:
+      threshold:
+        must_be_greater_than: 4000
+  - freshness:
+      column: LOADED_AT
+      threshold:
+        unit: day
+        must_be_less_than: 1
 ```
 
 Write-Audit-Publish skeleton `[real]`
@@ -877,6 +897,8 @@ Promotion should move one pinned artifact through environments, with each enviro
 - **Consumer stability.** BI tools and shares point at stable names, never at versioned ones.
 
 ### Lab
+
+Step-by-step run sheets with expected outcomes: [exp 08](../experiments/08-env-promotion-gha-environments/RUNSHEET.md) · [exp 09](../experiments/09-blue-green-schema-swap/RUNSHEET.md)
 
 1. `[real]` Create environments `dev`, `uat`, `prod`, with a required reviewer (you) and a `main`-only rule on prod. Put a different `WAREHOUSE_DB` var in each.
 2. `[real]` One reusable `_deploy.yml` called three times with the same bundle. Prove prod received the exact bundle UAT tested (compare digests in the logs).
@@ -999,6 +1021,8 @@ Today covers three topics, but they share one theme: **supply chain**. You learn
 
 ### Lab
 
+Step-by-step run sheets with expected outcomes: [exp 10](../experiments/10-containerize-pipeline-docker/RUNSHEET.md) · [exp 11](../experiments/11-orchestrator-deploy-airflow/RUNSHEET.md) · [exp 12](../experiments/12-security-scanning-policy/RUNSHEET.md)
+
 1. `[real]` Build a multi-stage image, push it to GHCR (free for public), scan it with Trivy and fail on CRITICAL. Run the same image with `docker run` locally and as a `container:` job.
 2. `[paper]` Write the SPCS service spec for the same image. Note what changes: registry, compute pool, secrets. If your trial does allow SPCS, run it, but keep the compute pool tiny and suspend it straight away.
 3. `[local]` Airflow: pytest `DagBag` integrity and policy tests in CI. Dagster: `materialize()` assets in a test.
@@ -1055,7 +1079,7 @@ steps:
 ```python
 from airflow.models import DagBag
 
-bag = DagBag(dag_folder="dags", include_examples=False)
+bag = DagBag(dag_folder="dags")   # Airflow 3.4: include_examples was removed
 
 def test_no_import_errors():
     assert bag.import_errors == {}
@@ -1139,6 +1163,8 @@ If you don't measure delivery, you can't tell whether all this pipeline work hel
 - **Scheduled checks are best-effort.** GHA cron jobs get delayed and are disabled after 60 days without repo activity. Snowflake Alerts live next to the data.
 
 ### Lab and capstone
+
+Step-by-step run sheets with expected outcomes: [exp 13](../experiments/13-observability-dora-alerts/RUNSHEET.md) · [capstone](capstone-runsheet.md)
 
 1. `[real]` Use `gh api` to pull deployments and runs for `prod`. Compute all four DORA keys for the week into `docs/dora-week1.md`.
 2. `[real]` Freshness check on a cron schedule. On breach, open a GitHub issue labelled `incident`; closing it gives you time to restore.

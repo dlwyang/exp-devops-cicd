@@ -1,0 +1,45 @@
+# Copy to .github/workflows/ at step 5 of RUNSHEET.md.
+name: exp12-security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}                      # deny everything by default; each job asks for what it needs
+
+jobs:
+  secrets:                           # GATE: a leaked secret always fails the build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0             # scan the whole history, not just the last commit
+          persist-credentials: false
+      - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo
+
+  dependencies:                      # GATE: fixable HIGH/CRITICAL in dependency files
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:latest fs --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /repo
+
+  iac:                               # REPORT: misconfigurations are listed, not blocking (yet)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          docker run --rm -v "$PWD:/repo" -w /repo bridgecrew/checkov:latest \
+            -d experiments --framework terraform --compact --soft-fail

@@ -1,0 +1,24 @@
+# Soda v4 data contract for the raw orders table.
+# Validate offline: soda contract test -c soda/orders_contract.yml
+dataset: exp07/${DATABASE}/RAW/ORDERS
+
+columns:
+  - name: ORDER_ID
+    checks:
+      - missing:
+      - duplicate:
+  - name: ORDER_STATUS
+    checks:
+      - invalid:
+          valid_values: [completed, refunded, cancelled]
+  - name: LOADED_AT
+
+checks:
+  - row_count:
+      threshold:
+        must_be_greater_than: 4000
+  - freshness:
+      column: LOADED_AT
+      threshold:
+        unit: day
+        must_be_less_than: 1

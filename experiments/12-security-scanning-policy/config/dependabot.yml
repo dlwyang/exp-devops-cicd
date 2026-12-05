@@ -1,0 +1,26 @@
+# Copy to .github/dependabot.yml at step 6 of RUNSHEET.md.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]              # one PR for all action bumps, including SHA pins
+
+  - package-ecosystem: pip
+    directories:
+      - "/experiments/01-ci-pipeline-github-actions"
+      - "/experiments/05-dbt-slim-ci-snowflake"
+      - "/experiments/07-data-quality-gates"
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: "/experiments/10-containerize-pipeline-docker"
+    schedule:
+      interval: weekly

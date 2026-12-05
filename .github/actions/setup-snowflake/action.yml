@@ -1,0 +1,64 @@
+name: setup-snowflake
+description: >
+  Install Snowflake CLI and write a key-pair connection named "ci".
+  Also exports SNOWFLAKE_* env vars so dbt, schemachange and Python scripts can connect.
+
+inputs:
+  account:
+    description: Account identifier, <org>-<account>
+    required: true
+  user:
+    description: Snowflake user (a TYPE = SERVICE user)
+    required: true
+  private-key:
+    description: Contents of the PKCS#8 private key (.p8)
+    required: true
+  role:
+    required: false
+    default: DEPLOYER
+  warehouse:
+    required: false
+    default: EXP_WH
+
+runs:
+  using: composite
+  steps:
+    - name: Install Snowflake CLI
+      shell: bash
+      run: pipx install snowflake-cli >/dev/null && snow --version
+
+    - name: Write connection "ci"
+      shell: bash
+      env:
+        SF_ACCOUNT: ${{ inputs.account }}
+        SF_USER: ${{ inputs.user }}
+        SF_KEY: ${{ inputs.private-key }}
+        SF_ROLE: ${{ inputs.role }}
+        SF_WAREHOUSE: ${{ inputs.warehouse }}
+      run: |
+        key_file="$RUNNER_TEMP/sf_key.p8"
+        printf '%s\n' "$SF_KEY" > "$key_file"
+        chmod 600 "$key_file"
+        mkdir -p ~/.snowflake
+        cat > ~/.snowflake/connections.toml <<EOF
+        [ci]
+        account = "$SF_ACCOUNT"
+        user = "$SF_USER"
+        authenticator = "SNOWFLAKE_JWT"
+        private_key_file = "$key_file"
+        role = "$SF_ROLE"
+        warehouse = "$SF_WAREHOUSE"
+        EOF
+        chmod 600 ~/.snowflake/connections.toml
+        {
+          echo "SNOWFLAKE_DEFAULT_CONNECTION_NAME=ci"
+          echo "SNOWFLAKE_ACCOUNT=$SF_ACCOUNT"
+          echo "SNOWFLAKE_USER=$SF_USER"
+          echo "SNOWFLAKE_PRIVATE_KEY_PATH=$key_file"
+          echo "SNOWFLAKE_ROLE=$SF_ROLE"
+          echo "SNOWFLAKE_WAREHOUSE=$SF_WAREHOUSE"
+        } >> "$GITHUB_ENV"
+
+    - name: Check the connection
+      shell: bash
+      run: snow sql -c ci -q "SELECT CURRENT_USER() AS who, CURRENT_ROLE() AS role"

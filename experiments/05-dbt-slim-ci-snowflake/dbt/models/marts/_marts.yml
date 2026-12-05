@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: fct_orders
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [completed, refunded, cancelled]
+  - name: fct_daily_revenue
+    columns:
+      - name: order_date
+        data_tests: [unique, not_null]
+  - name: dim_customers
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]

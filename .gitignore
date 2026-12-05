@@ -31,3 +31,13 @@ logs/
 .venv/
 .cache/
 .gitlab-ci-local/
+
+# dbt profiles that contain only env_var() references are safe to commit
+!experiments/05-dbt-slim-ci-snowflake/dbt/profiles.yml
+
+# exp 14 generated files
+cdk.out/
+*.template.yaml
+.databricks/
+node_modules/
+prod-state/

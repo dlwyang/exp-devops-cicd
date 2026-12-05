@@ -1,0 +1,52 @@
+# Build once, promote dev -> uat -> prod. Copy to .github/workflows/ (RUNSHEET.md step 3).
+name: exp08-release
+
+on:
+  push:
+    branches: [main]
+    paths: ["experiments/08-env-promotion-gha-environments/migrations/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:                                         # the only place the bundle is made
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Package
+        run: |
+          mkdir -p dist
+          echo "${GITHUB_SHA::7}" > dist/RELEASE_SHA
+          cp -r experiments/08-env-promotion-gha-environments/migrations dist/
+          tar czf bundle.tgz -C dist .
+          sha256sum bundle.tgz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bundle-${{ github.sha }}
+          path: bundle.tgz
+
+  dev:
+    needs: build
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: dev
+      bundle: bundle-${{ github.sha }}
+    secrets: inherit
+
+  uat:
+    needs: dev
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: uat
+      bundle: bundle-${{ github.sha }}
+    secrets: inherit
+
+  prod:                                          # pauses for approval
+    needs: uat
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: prod
+      bundle: bundle-${{ github.sha }}
+    secrets: inherit

@@ -1,0 +1,13 @@
+name: exp05
+version: "1.0.0"
+profile: exp05
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+models:
+  exp05:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

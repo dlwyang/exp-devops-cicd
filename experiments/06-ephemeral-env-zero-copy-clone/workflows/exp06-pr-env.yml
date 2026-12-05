@@ -1,0 +1,62 @@
+# Copy to .github/workflows/ at step 3 of RUNSHEET.md.
+name: exp06-pr-env
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - "experiments/05-dbt-slim-ci-snowflake/**"
+      - "experiments/06-ephemeral-env-zero-copy-clone/**"
+  schedule:
+    - cron: "0 3 * * *"              # reaper for close events that were missed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read                # the reaper checks PR state
+
+env:
+  ENV_DB: PR_${{ github.event.number }}
+
+jobs:
+  up:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-snowflake
+        with:
+          account: ${{ vars.SNOWFLAKE_ACCOUNT }}
+          user: GHA_DEPLOYER
+          private-key: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - name: Clone prod for this PR (kept across pushes)
+        run: snow sql -c ci -q "CREATE DATABASE IF NOT EXISTS $ENV_DB CLONE ANALYTICS_PROD"
+
+  down:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-snowflake
+        with:
+          account: ${{ vars.SNOWFLAKE_ACCOUNT }}
+          user: GHA_DEPLOYER
+          private-key: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - run: snow sql -c ci -q "DROP DATABASE IF EXISTS $ENV_DB"
+
+  reap:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-snowflake
+        with:
+          account: ${{ vars.SNOWFLAKE_ACCOUNT }}
+          user: GHA_DEPLOYER
+          private-key: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - run: experiments/06-ephemeral-env-zero-copy-clone/src/reap.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

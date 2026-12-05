@@ -1,0 +1,3 @@
+# Install with the matching constraints file (see RUNSHEET.md step 1)
+apache-airflow==3.4.0
+pytest

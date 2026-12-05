@@ -1,0 +1,24 @@
+# Copy to .github/workflows/ at step 9 of RUNSHEET.md.
+# CI runs only checks that need no state and no credentials. See the run sheet for why.
+name: exp04-terraform
+
+on:
+  pull_request:
+    paths: ["experiments/04-iac-terraform-snowflake/variants/terraform/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/04-iac-terraform-snowflake/variants/terraform
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+      - run: terraform fmt -check -recursive
+      - run: terraform init -input=false -backend=false
+      - run: terraform validate
+      - run: terraform test

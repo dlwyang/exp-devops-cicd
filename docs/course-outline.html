@@ -230,7 +230,7 @@ footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line)
 
 <section id="standins" class="stack-lg">
   <div class="stack"><span class="eyebrow">Day 0 · 30 minutes</span><h2>Snowflake trial setup and what's real</h2>
-  <p class="muted">Before Day 1, create the trial (Enterprise edition, any cloud) and run the bootstrap below as ACCOUNTADMIN. Everything after that uses the roles it creates, never ACCOUNTADMIN.</p></div>
+  <p class="muted">Run sheet: <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/shared/snowflake/RUNSHEET.md">Day 0 setup</a>. Before Day 1, create the trial (Enterprise edition, any cloud) and run the bootstrap below as ACCOUNTADMIN. Everything after that uses the roles it creates, never ACCOUNTADMIN.</p></div>
   <div class="two">
     <div class="snip"><div class="cap"><span>shared/snowflake/bootstrap/00_account.sql</span><span class="chip hosted">real</span></div>
 <pre><span class="c">-- Cost guardrail: hard stop well inside the trial credits</span>
@@ -432,7 +432,7 @@ test:
         <li><b>Rollback is roll-forward.</b> Undo scripts rarely survive contact with real data.</li>
       </ul>
     </div>
-    <div class="block"><h3>Lab</h3>
+    <div class="block"><h3>Lab <span class="eyebrow">run sheets: <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/02-auth-oidc-snowflake/RUNSHEET.md">exp 02</a> · <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/03-schema-migration-schemachange/RUNSHEET.md">exp 03</a></span></h3>
       <ol>
         <li><span class="chip hosted">real</span> Start with key-pair: create <code>gha_deployer</code> with an RSA public key and store the private key as a <code>prod</code> environment secret. Connect from a workflow.</li>
         <li><span class="chip hosted">real</span> Replace it with OIDC. First verify the GitHub token yourself (snippet below) so you know exactly what Snowflake checks. Then create the <code>WORKLOAD_IDENTITY</code> user and connect with no stored secret. Run from a different environment and watch the login fail.</li>
@@ -518,7 +518,7 @@ atlas schema apply \
       <tr><td>Model</td><td>Imperative, V/R/A scripts + Jinja</td><td>Imperative, V/R scripts</td><td>Imperative changesets (SQL/YAML/XML)</td><td>Desired state + computed diff</td></tr>
       <tr><td>Scope</td><td>Snowflake only, Python</td><td>Many databases, JVM/CLI</td><td>Many databases, JVM/CLI</td><td>Atlas: many; DCM: Snowflake</td></tr>
       <tr><td>Strength</td><td>Simple, Snowflake-native, Snowflake Labs project</td><td>Mature conventions, wide adoption</td><td>Preconditions, contexts, rollback blocks</td><td>Reviewable end state, drift visible</td></tr>
-      <tr><td>Risk</td><td>No dry-run plan; history table is the only state</td><td>Many useful features are paid editions</td><td>Verbose; license terms have shifted</td><td>Renames and data moves need hints</td></tr>
+      <tr><td>Risk</td><td>Dry run lists scripts, not the resulting state; history table is the only state</td><td>Many useful features are paid editions</td><td>Verbose; license terms have shifted</td><td>Renames and data moves need hints</td></tr>
     </tbody>
   </table></div></div>
   <div class="deliver"><span class="eyebrow">Deliverable</span>ADR-002 "CI auth to Snowflake" (OIDC with environment-scoped subject, key-pair fallback). ADR-003 "Schema change approach": state when you'd pick declarative.</div>
@@ -555,7 +555,7 @@ atlas schema apply \
         <li><b>State and blast radius.</b> Split state by lifecycle (account, then per-domain). Lock the state. Run drift detection on a schedule with <code>plan -detailed-exitcode</code>.</li>
       </ul>
     </div>
-    <div class="block"><h3>Lab</h3>
+    <div class="block"><h3>Lab <span class="eyebrow">run sheets: <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/04-iac-terraform-snowflake/RUNSHEET.md">exp 04</a> · <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/14-platform-deploy-frameworks/RUNSHEET.md">exp 14</a></span></h3>
       <ol>
         <li><span class="chip hosted">real</span> Terraform or OpenTofu with the Snowflake provider, running as <code>infra_admin</code>: roles, warehouse, grants. Plan on PR and post it as a comment; apply on merge. Keep state in a local file for the week and note why a team needs a remote, locked backend.</li>
         <li><span class="chip hosted">real</span> Drift drill: run a <code>GRANT</code> by hand in Snowsight, then catch it with a scheduled <code>plan -detailed-exitcode</code> (exit code 2).</li>
@@ -834,7 +834,7 @@ app.synth()
         <li><b>dbt vs SQLMesh.</b> State diffing (dbt) vs change categorisation with virtual environments (SQLMesh).</li>
       </ul>
     </div>
-    <div class="block"><h3>Lab</h3>
+    <div class="block"><h3>Lab <span class="eyebrow">run sheets: <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/06-ephemeral-env-zero-copy-clone/RUNSHEET.md">exp 06</a> · <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/05-dbt-slim-ci-snowflake/RUNSHEET.md">exp 05</a> · <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/07-data-quality-gates/RUNSHEET.md">exp 07</a></span></h3>
       <ol>
         <li><span class="chip hosted">real</span> <b>Per-PR environment first.</b> <code>CREATE DATABASE PR_N CLONE ANALYTICS_PROD</code> on open, drop on close, plus a reaper. Check what the clone carries with it: grants on child objects, policies, pipes, stages. Slim CI in the next step builds into this clone.</li>
         <li><span class="chip hosted">real</span> A dbt-snowflake project of about 8 models on a small seed dataset. The prod job builds into <code>ANALYTICS_PROD</code> and saves <code>manifest.json</code>. Optionally keep a dbt-duckdb target for a fast local loop that costs no credits.</li>
@@ -915,12 +915,24 @@ exp05:
     expect:
       rows:
         - {order_id: 1, net_revenue: 100}</pre></div>
-    <div class="snip"><div class="cap"><span>Soda Core checks · same assertions, different signal</span><span class="chip local">local</span></div>
-<pre>checks for fct_orders:
-  - row_count &gt; 0
-  - missing_count(order_id) = 0
-  - duplicate_count(order_id) = 0
-  - freshness(loaded_at) &lt; 1d</pre></div>
+    <div class="snip"><div class="cap"><span>Soda v4 contract · same assertions, different signal</span><span class="chip local">validated offline</span></div>
+<pre>dataset: exp07/${DATABASE}/RAW/ORDERS     # Soda v4 data contract
+
+columns:
+  - name: ORDER_ID
+    checks:
+      - missing:
+      - duplicate:
+
+checks:
+  - row_count:
+      threshold:
+        must_be_greater_than: 4000
+  - freshness:
+      column: LOADED_AT
+      threshold:
+        unit: day
+        must_be_less_than: 1</pre></div>
     <div class="snip"><div class="cap"><span>Write-Audit-Publish skeleton</span><span class="chip hosted">real</span></div>
 <pre><span class="c">-- WRITE: build into an audit location</span>
 CREATE OR REPLACE TABLE audit.fct_orders AS SELECT ...;
@@ -985,7 +997,7 @@ ALTER TABLE audit.fct_orders SWAP WITH analytics.fct_orders;</pre></div>
         <li><b>Consumer stability.</b> BI tools and shares point at stable names, never at versioned ones.</li>
       </ul>
     </div>
-    <div class="block"><h3>Lab</h3>
+    <div class="block"><h3>Lab <span class="eyebrow">run sheets: <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/08-env-promotion-gha-environments/RUNSHEET.md">exp 08</a> · <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/09-blue-green-schema-swap/RUNSHEET.md">exp 09</a></span></h3>
       <ol>
         <li><span class="chip hosted">free hosted</span> Create environments <code>dev</code>, <code>uat</code>, <code>prod</code>, with a required reviewer (you) and a <code>main</code>-only rule on prod. Put a different <code>WAREHOUSE_DB</code> var in each.</li>
         <li><span class="chip hosted">free hosted</span> One reusable <code>_deploy.yml</code> called three times with the same bundle. Prove prod received the exact bundle UAT tested (compare digests in the logs).</li>
@@ -1099,7 +1111,7 @@ CREATE OR REPLACE TABLE analytics.fct_orders_restored
         <li><b>CI threat model.</b> Secrets in logs, <code>pull_request_target</code> plus checking out untrusted code, third-party actions pinned by tag, an over-scoped <code>GITHUB_TOKEN</code>. Decide which scanners <i>gate</i> and which only <i>report</i>.</li>
       </ul>
     </div>
-    <div class="block"><h3>Lab</h3>
+    <div class="block"><h3>Lab <span class="eyebrow">run sheets: <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/10-containerize-pipeline-docker/RUNSHEET.md">exp 10</a> · <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/11-orchestrator-deploy-airflow/RUNSHEET.md">exp 11</a> · <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/12-security-scanning-policy/RUNSHEET.md">exp 12</a></span></h3>
       <ol>
         <li><span class="chip hosted">free hosted</span> Build a multi-stage image, push it to GHCR (free for public), scan it with Trivy and fail on CRITICAL. Run the same image with <code>docker run</code> locally and as a <code>container:</code> job.</li>
         <li><span class="chip paper">paper</span> Write the SPCS service spec for the same image. Note what changes: registry, compute pool, secrets. If your trial does allow SPCS, run it, but keep the compute pool tiny and suspend it straight away.</li>
@@ -1148,7 +1160,7 @@ steps:
     <div class="snip"><div class="cap"><span>tests/test_dags.py · Airflow integrity + policy</span><span class="chip local">local</span></div>
 <pre>from airflow.models import DagBag
 
-bag = DagBag(dag_folder="dags", include_examples=False)
+bag = DagBag(dag_folder="dags")   <span class="c"># Airflow 3.4: include_examples was removed</span>
 
 def test_no_import_errors():
     assert bag.import_errors == {}
@@ -1231,7 +1243,7 @@ updates:
         <li><b>Scheduled checks are best-effort.</b> GHA cron jobs get delayed and are disabled after 60 days without repo activity. Snowflake Alerts live next to the data.</li>
       </ul>
     </div>
-    <div class="block"><h3>Lab + capstone</h3>
+    <div class="block"><h3>Lab + capstone <span class="eyebrow">run sheets: <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/experiments/13-observability-dora-alerts/RUNSHEET.md">exp 13</a> · <a href="https://github.com/dlwyang/exp-devops-cicd/blob/main/docs/capstone-runsheet.md">capstone</a></span></h3>
       <ol>
         <li><span class="chip hosted">free hosted</span> Use <code>gh api</code> to pull deployments and runs for <code>prod</code>. Compute all four DORA keys for the week into <code>docs/dora-week1.md</code>.</li>
         <li><span class="chip hosted">free hosted</span> Freshness check on a cron schedule. On breach, open a GitHub issue labelled <code>incident</code>; closing it gives you time to restore.</li>

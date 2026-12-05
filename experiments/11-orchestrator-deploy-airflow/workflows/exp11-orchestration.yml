@@ -1,0 +1,42 @@
+# Copy to .github/workflows/ at step 4 of RUNSHEET.md.
+name: exp11-orchestration
+
+on:
+  pull_request:
+    paths: ["experiments/11-orchestrator-deploy-airflow/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  airflow:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/11-orchestrator-deploy-airflow/variants/airflow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Airflow with its constraints file
+        run: |
+          pip install -r requirements.txt \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.4.0/constraints-3.12.txt"
+      - run: pytest -q
+        env:
+          AIRFLOW_HOME: ${{ runner.temp }}/airflow
+          AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+
+  dagster:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/11-orchestrator-deploy-airflow/variants/dagster
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: pytest -q

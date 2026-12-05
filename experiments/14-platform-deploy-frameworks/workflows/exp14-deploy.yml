@@ -1,0 +1,38 @@
+# Copy to .github/workflows/ at step 3 of RUNSHEET.md.
+name: exp14-deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ["experiments/14-platform-deploy-frameworks/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-test:                    # all three platforms, mocked
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/14-platform-deploy-frameworks/variants/terraform
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+      - run: terraform init -input=false -backend=false
+      - run: terraform test
+
+  snowflake-native:                  # Snowflake pulls this repo and runs deploy.sql
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-snowflake
+        with:
+          account: ${{ vars.SNOWFLAKE_ACCOUNT }}
+          user: GHA_DEPLOYER
+          private-key: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - name: Fetch and deploy
+        run: |
+          snow sql -c ci -q "ALTER GIT REPOSITORY EXP_14_ADMIN.PUBLIC.EXP_REPO FETCH"
+          snow sql -c ci -q "EXECUTE IMMEDIATE FROM @EXP_14_ADMIN.PUBLIC.EXP_REPO/branches/main/experiments/14-platform-deploy-frameworks/variants/snowflake-native/deploy.sql USING (env => 'dev')"

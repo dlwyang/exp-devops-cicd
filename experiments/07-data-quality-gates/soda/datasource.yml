@@ -1,0 +1,10 @@
+# Soda v4 data source. Values come from environment variables (source .env.snowflake).
+type: snowflake
+name: exp07
+connection:
+  account: ${SNOWFLAKE_ACCOUNT}
+  user: ${SNOWFLAKE_USER}
+  private_key_path: ${SNOWFLAKE_PRIVATE_KEY_PATH}
+  role: DEPLOYER
+  warehouse: EXP_WH
+  database: ${DATABASE}

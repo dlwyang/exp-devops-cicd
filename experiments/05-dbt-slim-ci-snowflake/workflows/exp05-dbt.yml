@@ -1,0 +1,90 @@
+# Copy to .github/workflows/ at step 4 of RUNSHEET.md.
+name: exp05-dbt
+
+on:
+  push:
+    branches: [main]
+    paths: ["experiments/05-dbt-slim-ci-snowflake/**"]
+  pull_request:
+    paths: ["experiments/05-dbt-slim-ci-snowflake/**"]
+
+permissions:
+  contents: read
+  actions: read                      # download the prod manifest from another run
+
+defaults:
+  run:
+    working-directory: experiments/05-dbt-slim-ci-snowflake/dbt
+
+env:
+  DBT_PROFILES_DIR: .
+
+jobs:
+  prod:                              # on merge: full build, then keep the manifest as state
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: dev                 # the lab's single CI identity; exp 08 splits environments
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-snowflake
+        with:
+          account: ${{ vars.SNOWFLAKE_ACCOUNT }}
+          user: GHA_DEPLOYER
+          private-key: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: experiments/05-dbt-slim-ci-snowflake/requirements.txt
+      - run: pip install -r ../requirements.txt
+      - run: dbt build --target prod
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dbt-prod-state
+          path: experiments/05-dbt-slim-ci-snowflake/dbt/target/manifest.json
+
+  ci:                                # on PR: build only what changed, into the PR clone
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      PR_NUMBER: ${{ github.event.number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-snowflake
+        with:
+          account: ${{ vars.SNOWFLAKE_ACCOUNT }}
+          user: GHA_DEPLOYER
+          private-key: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: experiments/05-dbt-slim-ci-snowflake/requirements.txt
+      - run: pip install -r ../requirements.txt
+      - name: Make sure the PR clone exists (exp 06 normally creates it)
+        run: snow sql -c ci -q "CREATE DATABASE IF NOT EXISTS PR_$PR_NUMBER CLONE ANALYTICS_PROD"
+      - name: Find the last successful prod build
+        id: prod
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list --workflow exp05-dbt.yml --branch main --event push --status success \
+                   --limit 1 --json databaseId -q '.[0].databaseId')
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "prod manifest from run: ${run_id:-none}"
+      - if: steps.prod.outputs.run_id != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: dbt-prod-state
+          path: experiments/05-dbt-slim-ci-snowflake/dbt/prod-state
+          run-id: ${{ steps.prod.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Slim build (or full build if there is no prod state yet)
+        run: |
+          if [ -f prod-state/manifest.json ]; then
+            dbt build --target ci --select state:modified+ --defer --state prod-state
+          else
+            echo "No prod manifest yet: running a full build"
+            dbt build --target ci
+          fi

@@ -1,0 +1,46 @@
+# Copy to .github/workflows/ at step 3 of RUNSHEET.md. Disable it at the end of the week.
+name: exp13-freshness
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"            # best-effort: GitHub may delay scheduled runs
+  workflow_dispatch:
+    inputs:
+      sla_hours:
+        description: Freshness SLA in hours (use 0.01 to force a breach)
+        default: "2"
+
+permissions:
+  contents: read
+  issues: write                      # open an incident issue on breach
+
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: ./.github/actions/setup-snowflake
+        with:
+          account: ${{ vars.SNOWFLAKE_ACCOUNT }}
+          user: GHA_DEPLOYER
+          private-key: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - run: pip install -q "snowflake-connector-python>=3.17"
+      - name: Check, and open one incident on breach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FRESHNESS_SLA_HOURS: ${{ inputs.sla_hours || '2' }}
+        run: |
+          if python experiments/13-observability-dora-alerts/src/check_freshness.py; then
+            exit 0
+          fi
+          gh label create incident --color B60205 --force >/dev/null
+          open=$(gh issue list --label incident --state open --json number -q 'length')
+          if [ "$open" -gt 0 ]; then
+            echo "An incident is already open; not opening another."
+          else
+            gh issue create --label incident \
+              --title "Freshness SLA breached: ANALYTICS_PROD.RAW.ORDERS" \
+              --body "SLA: ${FRESHNESS_SLA_HOURS} h. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
+          exit 1
