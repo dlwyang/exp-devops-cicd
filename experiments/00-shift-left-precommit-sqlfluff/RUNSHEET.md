@@ -5,7 +5,8 @@
 **What you're proving:** a pre-commit hook catches bad SQL and leaked secrets before they reach Git, and anyone can bypass it, so CI has to run the same checks again.
 
 **How to read the expected outcomes**
-- **Expected (verified):** I ran this step on 5 Dec 2026 with the versions pinned in this repo, and the output below is real.
+
+- **Expected (verified):** I ran this step on 5–6 Dec 2026 with the versions pinned in this repo, and the output below is real.
 - **Expected (from docs):** not run here. The outcome comes from the tool's documentation, so small wording differences are possible.
 
 ---
@@ -38,6 +39,7 @@ pip install pre-commit==4.7.0 sqlfluff==4.6.0
 **Do:** open `.pre-commit-config.yaml` and `.sqlfluff` at the repo root.
 
 **Expected:**
+
 - `.pre-commit-config.yaml` has three hooks: `sqlfluff-lint`, `ruff-check` and `gitleaks`. Each one is pinned with `rev:` to an exact version.
 - `.sqlfluff` sets `dialect = snowflake` and requires upper-case keywords and function names.
 
@@ -247,7 +249,66 @@ In real life, a secret that reached a pushed commit must be **rotated**. Deletin
 
 ## Step 8 (optional): Handle a false positive (5 min)
 
-Test fixtures sometimes contain values that look like secrets. Add `# gitleaks:allow` to the end of the line. Gitleaks skips lines with that comment (from docs). Try it with a dummy value and confirm the commit goes through. Then decide where you stand: is an inline allow comment acceptable, or should allowlisting go through a reviewed `.gitleaks.toml`?
+Test fixtures sometimes contain values that look like secrets. This step shows a false positive and the quickest way to silence it.
+
+**Do:** create `experiments/00-shift-left-precommit-sqlfluff/tests/test_fixture.py` containing a dummy key. As in Step 6, `printf` joins the pieces so this run sheet never contains the full value on a line gitleaks would flag.
+
+```bash
+printf 'API_KEY = "%s%s"\n' Xk9mP2vQ7r T4wL8nB3sD \
+  > experiments/00-shift-left-precommit-sqlfluff/tests/test_fixture.py
+cat experiments/00-shift-left-precommit-sqlfluff/tests/test_fixture.py
+git add experiments/00-shift-left-precommit-sqlfluff/tests/test_fixture.py
+git commit -m "add test fixture"
+```
+
+**Expected (verified):** the commit is refused with one finding:
+
+```text
+Finding:     API_KEY = "REDACTED"
+RuleID:      generic-api-key
+Entropy:     4.321928
+File:        experiments/00-shift-left-precommit-sqlfluff/tests/test_fixture.py
+Line:        1
+```
+
+This is the generic rule from Step 6: a key-like name next to a random-looking value. The entropy of 4.32 is above the rule's threshold of 3.5. Gitleaks can't tell that the value is a dummy.
+
+**Do:** add `# gitleaks:allow` to the end of the line:
+
+```python
+API_KEY = "Xk9mP2vQ7rT4wL8nB3sD"  # gitleaks:allow
+```
+
+```bash
+git add experiments/00-shift-left-precommit-sqlfluff/tests/test_fixture.py
+git commit -m "add test fixture"
+```
+
+**Expected (verified):** the commit goes through. Gitleaks skips any line that contains `gitleaks:allow`.
+
+```text
+ruff check...............................................................Passed
+Detect hardcoded secrets.................................................Passed
+```
+
+**Record:** where you stand on allowlisting. Is an inline allow comment acceptable, or should allowlisting go through a reviewed `.gitleaks.toml`?
+
+|                    | Inline `# gitleaks:allow`                | `.gitleaks.toml` allowlist                                 |
+| ------------------ | ---------------------------------------- | ---------------------------------------------------------- |
+| Who can use it     | Anyone who's committing                  | Whoever can change that file, e.g. via CODEOWNERS review   |
+| Visible in review? | Only if the reviewer notices the comment | Yes, it's a separate config change                         |
+| Scope              | One line                                 | Rules, paths (e.g. `tests/fixtures/**`) or specific values |
+| Risk               | Silences a real secret just as easily    | Slower, but reviewed in one place                          |
+
+**Why it matters:** an inline allow is effectively a `--no-verify` for one line. A common position is that inline allows are fine in a personal repo, while a team repo routes allowlisting through `.gitleaks.toml` with required review.
+
+Also note: GitHub push protection would **not** block this value. It only recognises provider formats, such as AWS keys, not generic high-entropy strings.
+
+**Clean up:** remove the fixture so Step 9's `git add -A` doesn't push it.
+
+```bash
+git reset --hard HEAD~1
+```
 
 ---
 
@@ -255,13 +316,13 @@ Test fixtures sometimes contain values that look like secrets. Add `# gitleaks:a
 
 Fill in the **What I tested** table in this experiment's `README.md`:
 
-| # | Scenario | Expected | Result |
-|---|---|---|---|
-| 1 | Badly formatted SQL committed | Blocked by sqlfluff | |
-| 2 | `sqlfluff fix` on the same file | All violations fixed | |
-| 3 | AWS key committed | Blocked by gitleaks (2 findings) | |
-| 4 | Snowflake account identifier committed | Not flagged | |
-| 5 | `git commit --no-verify` | Hook bypassed | |
+| #   | Scenario                               | Expected                         | Result |
+| --- | -------------------------------------- | -------------------------------- | ------ |
+| 1   | Badly formatted SQL committed          | Blocked by sqlfluff              |        |
+| 2   | `sqlfluff fix` on the same file        | All violations fixed             |        |
+| 3   | AWS key committed                      | Blocked by gitleaks (2 findings) |        |
+| 4   | Snowflake account identifier committed | Not flagged                      |        |
+| 5   | `git commit --no-verify`               | Hook bypassed                    |        |
 
 Also note the first-run and cached-run times from Step 3. Then commit your notes. Pre-commit will check that commit too.
 
@@ -271,6 +332,6 @@ git add -A && git commit -m "exp00: results" && git push -u origin exp00/precomm
 
 ## Done when
 
-- [ ] The hook blocked bad SQL and a fake secret
-- [ ] You bypassed it once and undid the bypass
-- [ ] The README table is filled in
+- [x] The hook blocked bad SQL and a fake secret
+- [x] You bypassed it once and undid the bypass
+- [x] The README table is filled in
