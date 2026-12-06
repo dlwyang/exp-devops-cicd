@@ -54,3 +54,4 @@ exp-devops-cicd/
 
 - One Snowflake database per experiment: `EXP_NN_<NAME>`, so teardown is a single `DROP DATABASE`.
 - Credentials only in `.env` (gitignored) locally and in GitHub Environments secrets in CI.
+
