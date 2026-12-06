@@ -1,4 +1,4 @@
-select
+SELECT
     DATE_TRUNC('day', ordered_at) AS order_date,
     SUM(order_amount) AS net_revenue,
     COUNT(*) AS order_count
